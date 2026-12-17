@@ -227,3 +227,4 @@ h1{background:linear-gradient(180deg,#fff,#b4b4bd);-webkit-background-clip:text;
 .secth h1+.muted{font-size:14px}
 main{padding-top:44px}
 .vid .ph{background:radial-gradient(circle at 50% 40%,rgba(255,107,44,.10),transparent 60%),repeating-linear-gradient(135deg,#0b0b0e 0 12px,#0e0e12 12px 24px)}
+.tg{flex-wrap:wrap}.tg .seg{flex-wrap:nowrap}
