@@ -354,7 +354,7 @@ function renderGallery() {
     return `<article class="vid">${media}<div class="meta"><b>Vídeo ${esc(c.slot)}${c.version > 1 ? " · versão " + esc(c.version) : ""}</b>
       <span class="muted">${esc(c.script?.title || c.angle)}</span>
       <div class="row"><span class="tag">${LAYOUT[l]}</span>${c.settings?.voice_id ? `<span class="tag">${esc(voiceName(c.settings.voice_id))}</span>` : ""}</div>
-      ${c.video_url ? `<a href="${esc(c.video_url)}" download>Baixar MP4</a>` : ""}</div></article>`;
+      ${c.video_url ? `<a href="${esc(c.video_url)}" download>Baixar MP4 ↓</a>` : ""}</div></article>`;
   }).join("") : `<div class="empty">Nenhum vídeo neste projeto ainda.</div>`;
 }
 $("galFilter").addEventListener("click", (e) => { const v = e.target.dataset.v; if (v) { S.galFilter = v; renderGallery(); } });
