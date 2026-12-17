@@ -80,21 +80,22 @@ main{padding-top:32px;padding-bottom:64px}
 .msg{font-size:13px;color:var(--muted)}.msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
 
 /* terminal */
-.term{background:#060607;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:480px;overflow:hidden;box-shadow:0 20px 60px -30px rgba(0,0,0,.8)}
-.termbar{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);font-family:"Geist Mono",monospace}
+.term{background:#050806;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:480px;overflow:hidden;box-shadow:0 20px 60px -30px rgba(0,0,0,.8)}
+.termbar{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:#4fa877;font-family:"Geist Mono",monospace}
 .termbar span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e2e36;box-shadow:13px 0 0 #2e2e36,26px 0 0 #2e2e36;margin-right:40px;vertical-align:0}
-.termlog{flex:1;overflow-y:auto;padding:14px 16px;font:13px/1.7 "Geist Mono",ui-monospace,monospace;max-height:440px;min-height:300px;color:#c9c9d1}
+.termlog{flex:1;overflow-y:auto;padding:14px 16px;font:13px/1.7 "Geist Mono",ui-monospace,monospace;max-height:440px;min-height:300px;color:#7ee2a8}
 .termlog p{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere}
-.termlog .you{color:#fff}.termlog .you::before{content:"$ ";color:var(--acc)}
-.termlog .sys{color:#a1a1aa}.termlog .ok{color:var(--ok)}.termlog .err{color:var(--bad)}.termlog .dim{color:var(--faint)}
+.termlog .you{color:#b9ffd2;text-shadow:0 0 10px rgba(74,222,128,.35)}.termlog .you::before{content:"$ ";color:#4ade80}
+.termlog .sys{color:#6fcf97}.termlog .ok{color:#4ade80;font-weight:500}.termlog .err{color:#ff7b7b}.termlog .dim{color:#3f8f63}
 .termin{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-top:1px solid var(--line)}
-.termin span{color:var(--acc);font:500 15px "Geist Mono",monospace}
-.termin input{background:transparent;border:0;color:#fff;font-family:"Geist Mono",monospace;font-size:15px;padding:8px 4px;box-shadow:none}
+.termin span{color:#4ade80;font:500 15px "Geist Mono",monospace}
+.termin input{background:transparent;border:0;color:#b9ffd2;caret-color:#4ade80;font-family:"Geist Mono",monospace;font-size:15px;padding:8px 4px;box-shadow:none}
 .termin input:focus-visible{box-shadow:none}
-.go{background:var(--ink);color:#09090b;min-height:36px}
+.go{background:#4ade80;color:#04170b;min-height:36px}.go:hover{background:#6ee79a}
+.termin input::placeholder{color:#2f6b4a}
 .chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 12px}
-.chips button{background:transparent;color:var(--muted);border:1px solid var(--line);font-family:"Geist Mono",monospace;font-weight:400;font-size:12px;min-height:30px;padding:3px 10px;border-radius:6px}
-.chips button:hover{color:var(--ink);border-color:var(--line2);background:var(--card)}
+.chips button{background:transparent;color:#5fbf88;border:1px solid #173a27;font-family:"Geist Mono",monospace;font-weight:400;font-size:12px;min-height:30px;padding:3px 10px;border-radius:6px}
+.chips button:hover{color:#b9ffd2;border-color:#2a6a46;background:#0b1f14}
 
 /* tarefas */
 .jobs{display:flex;flex-direction:column;gap:8px;max-height:520px;overflow-y:auto}
