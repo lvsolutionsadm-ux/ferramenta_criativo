@@ -207,15 +207,25 @@ def plan_edit(script: Script, narration: Narration, assets: dict[str, Asset], ed
             scores.append(_visual_scores(timeline, positions, material[i], hint_embs[i], visual))
         else:
             scores.append(None)
-    # Falas com trecho fixado (pela análise visual ou pelo usuário) prendem o início naquele ponto.
+    # Falas ligadas a um trecho do material (pela análise visual ou pelo usuário):
+    # - com início e fim (cena): a fala começa dentro da cena, de preferência no começo dela;
+    # - só com início: a fala começa exatamente ali.
     for i, line in enumerate(script.lines):
-        if line.asset_id and line.source_in is not None:
-            pos = _to_timeline(timeline, line.asset_id, line.source_in)
-            if pos is None:
-                raise PlanningError(f"a fala {i + 1} aponta para um trecho fora do material escolhido")
-            pinned = np.full(len(positions), -1e6, dtype=np.float32)
-            pinned[min(int(round(pos / GRID)), len(positions) - 1)] = 0.0
-            scores[i] = pinned
+        if not (line.asset_id and line.source_in is not None):
+            continue
+        a = _to_timeline(timeline, line.asset_id, line.source_in)
+        if a is None:
+            raise PlanningError(f"a fala {i + 1} aponta para um trecho fora do material escolhido")
+        pref = np.full(len(positions), -1e6 if line.source_out is None else -3.0, dtype=np.float32)
+        if line.source_out is None:
+            pref[min(int(round(a / GRID)), len(positions) - 1)] = 0.0
+        else:
+            b = _to_timeline(timeline, line.asset_id, max(line.source_in, line.source_out - 0.3))
+            b = a if b is None else b
+            inside = (positions >= a - 1e-6) & (positions <= b + 1e-6)
+            # dentro da cena é bom; quanto mais perto do começo da cena, melhor
+            pref[inside] = 3.0 - 0.5 * (positions[inside] - a) / max(b - a, 1.0)
+        scores[i] = pref if scores[i] is None else scores[i] + pref
     starts = _align(material, L, scores)
 
     segments: list[Segment] = []

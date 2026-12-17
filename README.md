@@ -1,4 +1,4 @@
-# Inteligência criativa — fase 1
+# Inteligência criativa
 
 Pipeline real de produção de criativos de vídeo 9:16 para TikTok, Kwai e Reels, orientado à conversão:
 roteiro → verificação da copy → narração → cenas → legendas → render, com fila assíncrona, progresso,
@@ -20,6 +20,31 @@ O plano completo (5 fases) está no documento "Plano de implementação da intel
 | Render | `criativo/edit/render.py` | 1080x1920, corte seco, narração normalizada a -14 LUFS. O áudio original dos vídeos é sempre descartado; música só se for autorizada |
 | Tarefas | `criativo/jobs.py`, `criativo/worker.py` | Fila Celery/Redis, vários vídeos em paralelo, progresso, cancelamento e erro visível |
 | API | `criativo/api/app.py` | Endpoints para produtos, materiais, vozes, projetos, criativos, versões e tarefas (com SSE) |
+
+## Fase 2: inteligência criativa
+
+| Módulo | Arquivo | O que faz |
+| --- | --- | --- |
+| Provedores de IA | `criativo/intel/llm.py` | Gemini (plano gratuito, padrão), Ollama (local, gratuito) ou Claude (pago), todos com saída estruturada |
+| Diretrizes | `criativo/intel/principles.py` | Filosofia de resposta direta, modos white/moderado/agressivo e padrão de edição |
+| Análise de produto | `criativo/intel/product_analysis.py` | As 10 perguntas, características em benefícios, ângulos e cuidados |
+| Análise visual | `criativo/intel/video_analysis.py` | Divide o vídeo em cenas, descreve ações, qualidade, texto queimado e marca visível |
+| Copywriter | `criativo/intel/copywriter.py` | Escreve o roteiro a partir das cenas, na ordem do vídeo, e corrige sozinho o que a conformidade reprovar |
+| Variações | `criativo/intel/variations.py` | N estratégias com ângulo e gancho diferentes |
+| Geração | `criativo/generation.py` | Tarefa em segundo plano: analisa, escreve e produz os N vídeos |
+
+Configuração da IA:
+
+```bash
+export GEMINI_API_KEY=...                 # chave gratuita em aistudio.google.com (padrão)
+# ou, 100% local:
+export CRIATIVO_LLM_PROVIDER=ollama CRIATIVO_LLM_MODEL=qwen3-vl:8b
+```
+
+No plano gratuito do Gemini o Google pode usar o conteúdo enviado para melhorar os produtos dele.
+Com Ollama nada sai da máquina, mas é preciso placa de vídeo para ficar rápido.
+
+Uso: `POST /projects/{id}/generate {"count": 5, "mode": "moderado"}`.
 
 ## Instalação
 

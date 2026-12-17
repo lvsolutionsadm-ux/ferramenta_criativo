@@ -25,3 +25,12 @@ def produce_task(job_id: str) -> str:
     init_db()
     produce(job_id)
     return job_id
+
+
+@celery_app.task(name="criativo.generate")
+def generate_task(job_id: str) -> str:
+    from .generation import run_generation
+
+    init_db()
+    run_generation(job_id)
+    return job_id

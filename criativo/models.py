@@ -35,6 +35,8 @@ class Product(Base):
     # Fatos comprovados: [{"text": "Dobrável", "source": "ficha do fornecedor"}]
     facts: Mapped[list] = mapped_column(JSON, default=list)
     target_audience: Mapped[str] = mapped_column(Text, default="")
+    # Resultado da análise de produto (as 10 perguntas, características -> benefícios).
+    analysis: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     offers: Mapped[list["Offer"]] = relationship(back_populates="product", cascade="all, delete-orphan")
@@ -103,6 +105,8 @@ class Asset(Base):
 
     # Cenas detectadas: [{"start": 0.0, "end": 3.2, "description": "", "tags": []}]
     scenes: Mapped[list] = mapped_column(JSON, default=list)
+    # Resultado da análise visual (modelo/marca visível, texto queimado na imagem, pessoa falando...).
+    analysis: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -173,8 +177,11 @@ class Job(Base):
     __tablename__ = "jobs"
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    creative_id: Mapped[str] = mapped_column(ForeignKey("creatives.id"))
-    kind: Mapped[str] = mapped_column(String(50), default="produce")
+    creative_id: Mapped[str | None] = mapped_column(ForeignKey("creatives.id"), nullable=True)
+    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(50), default="produce")  # produce | generate
+    params: Mapped[dict] = mapped_column(JSON, default=dict)
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.QUEUED)
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     step: Mapped[str] = mapped_column(String(200), default="")

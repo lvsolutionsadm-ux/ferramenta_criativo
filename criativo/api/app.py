@@ -24,7 +24,8 @@ from ..models import Asset, AssetOrigin, Creative, Job, Offer, Product, Project,
 from ..pipeline import effective_offer, effective_settings, enqueue
 from ..script import Script
 from ..storage import LocalStorage, get_storage
-from .schemas import AuthorizeIn, CreativeChange, CreativeIn, OfferIn, ProductIn, ProjectIn, ReferenceIn
+from .schemas import (AuthorizeIn, CreativeChange, CreativeIn, GenerateIn, OfferIn, ProductIn, ProjectIn,
+                      ReferenceIn)
 
 @asynccontextmanager
 async def _lifespan(_app):
@@ -272,6 +273,51 @@ def get_creative(creative_id: str):
         out["video_url"] = st.url(c.output_key) if c.output_key else None
         out["subtitles_url"] = st.url(c.subtitles_key) if c.subtitles_key else None
         return out
+
+
+# ---------- Inteligência criativa ----------
+
+@app.post("/products/{product_id}/analyze")
+def analyze_product_endpoint(product_id: str):
+    from ..intel.llm import LLMError
+    from ..intel.product_analysis import analyze_product
+
+    with session_scope() as db:
+        p = _get(db, Product, product_id)
+        offer = next((o for o in p.offers if o.active), None)
+        try:
+            p.analysis = analyze_product(p, offer).model_dump()
+        except LLMError as e:
+            raise HTTPException(502, str(e))
+        return p.analysis
+
+
+@app.post("/assets/{asset_id}/analyze")
+def analyze_asset_endpoint(asset_id: str):
+    from ..config import get_settings
+    from ..generation import ensure_video_analysis
+    from ..intel.llm import LLMError
+
+    with session_scope() as db, tempfile.TemporaryDirectory(dir=None) as tmp:
+        a = _get(db, Asset, asset_id)
+        name = db.get(Product, a.product_id).name if a.product_id else ""
+        a.analysis = {}
+        try:
+            ensure_video_analysis(db, a, name, Path(tmp))
+        except (LLMError, library.AuthorizationError) as e:
+            raise HTTPException(422, str(e))
+        return {"analysis": a.analysis, "scenes": a.scenes}
+
+
+@app.post("/projects/{project_id}/generate")
+def generate_creatives(project_id: str, body: GenerateIn):
+    """Gera N criativos com estratégias diferentes (e já produz os vídeos, se produce=true)."""
+    from ..generation import enqueue_generation
+
+    with session_scope() as db:
+        _get(db, Project, project_id)
+    job_id = enqueue_generation(project_id, body.model_dump())
+    return job_status(job_id)
 
 
 # ---------- Tarefas ----------

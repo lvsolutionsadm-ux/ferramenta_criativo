@@ -64,3 +64,9 @@ class ReferenceIn(BaseModel):
     url: str
     note: str = ""
     product_id: str | None = None
+
+
+class GenerateIn(BaseModel):
+    count: int = Field(3, ge=1, le=10)
+    mode: str | None = None          # white | moderado | agressivo (padrão: o do projeto)
+    produce: bool = True             # já renderiza os vídeos depois de escrever os roteiros

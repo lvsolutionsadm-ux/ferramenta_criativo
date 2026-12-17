@@ -69,3 +69,13 @@ def test_trecho_fixado_e_respeitado():
     spec = plan_edit(script, nar, {"a": a})
     seg = next(s for s in spec.segments if abs(s.start - nar.lines[1].start) < 1e-3)
     assert abs(seg.src_in - 20.0) < 0.3
+
+
+def test_cena_indicada_pela_analise_e_respeitada():
+    a = asset("a", [(0, 40)])
+    nar = narration(n_lines=3)
+    script = Script(lines=[{"text": "a"}, {"text": "b", "asset_id": "a", "source_in": 22.0, "source_out": 27.0},
+                           {"text": "c"}])
+    spec = plan_edit(script, nar, {"a": a})
+    seg = next(s for s in spec.segments if abs(s.start - nar.lines[1].start) < 1e-3)
+    assert 22.0 - 0.01 <= seg.src_in <= 24.5
