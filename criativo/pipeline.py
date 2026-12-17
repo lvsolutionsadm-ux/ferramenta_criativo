@@ -13,10 +13,11 @@ from .compliance import check_script, has_errors
 from .config import get_settings
 from .db import session_scope
 from .edit.overlays import chunk_captions, normalize_highlights, render_overlays, write_srt
-from .edit.planner import plan_edit
+from .edit.planner import choose_sources, plan_edit
 from .edit.render import render_video
 from .edit.style import DEFAULT_STYLE, Style
 from .jobs import JobReporter
+from .media import vision
 from .media.ffmpeg import Cancelled
 from .models import Asset, AuthorizationStatus, Creative, Job, JobStatus, Offer, Product, Project, Voice
 from .script import Script
@@ -105,8 +106,6 @@ def produce(job_id: str) -> None:
         if ref_key:
             voice_spec.reference_audio = storage.get_file(ref_key, work / f"voice_ref{Path(ref_key).suffix}")
 
-        rep.progress("preparando materiais", 0.03)
-        sources = {a.id: (library.fetch_local(a, work), a.has_audio) for a in assets}
         music_path = library.fetch_local(music, work) if music is not None else None
         if rep.should_cancel():
             raise Cancelled()
@@ -118,7 +117,17 @@ def produce(job_id: str) -> None:
         )
 
         rep.progress("montando cenas", 0.47)
-        spec = plan_edit(script, narration, {a.id: a for a in assets}, edit_style)
+        chosen = choose_sources(assets, narration.duration, int(cfg.get("max_sources", 1)))
+        sources = {a.id: library.fetch_local(a, work) for a in chosen}
+        visual = hint_embs = None
+        hinted = {i: l.scene_hint for i, l in enumerate(script.lines) if l.scene_hint.strip()}
+        if hinted and vision.available():
+            rep.progress("analisando as imagens", 0.48)
+            visual = {aid: vision.FrameIndex.build(path, work / f"frames_{aid}") for aid, path in sources.items()}
+            embs = vision.embed_texts(list(hinted.values()))
+            hint_embs = dict(zip(hinted.keys(), embs))
+        spec = plan_edit(script, narration, {a.id: a for a in assets}, edit_style,
+                         visual=visual, hint_embs=hint_embs, sources=chosen)
 
         rep.progress("gerando legendas", 0.5)
         chunks = chunk_captions(narration.lines, style)

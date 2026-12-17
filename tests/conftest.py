@@ -35,13 +35,13 @@ def env(tmp_path, monkeypatch):
 
 @pytest.fixture(scope="session")
 def sample_video(tmp_path_factory) -> Path:
-    """Vídeo de 12s com 3 cenas visualmente diferentes e som."""
+    """Vídeo de 18s com 3 cenas visualmente diferentes e som."""
     d = tmp_path_factory.mktemp("media")
     parts = []
     for i, color in enumerate(["black", "white", "darkblue"]):
         p = d / f"p{i}.mp4"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=576x1024:d=4:r=30",
-                        "-f", "lavfi", "-i", "sine=f=440:d=4", "-shortest", "-c:v", "libx264", "-c:a", "aac",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"color=c={color}:s=576x1024:d=6:r=30",
+                        "-f", "lavfi", "-i", "sine=f=440:d=6", "-shortest", "-c:v", "libx264", "-c:a", "aac",
                         "-pix_fmt", "yuv420p", str(p)], check=True)
         parts.append(p)
     lst = d / "l.txt"

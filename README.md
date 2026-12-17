@@ -15,8 +15,9 @@ O plano completo (5 fases) está no documento "Plano de implementação da intel
 | Verificador de conformidade | `criativo/compliance.py` | Bloqueia preço, desconto, frete, escassez, urgência e promessas que não estão cadastrados |
 | Narração | `criativo/voice/` | Provedores plugáveis (Kokoro e Chatterbox Multilingual, ambos gratuitos), controles de velocidade, energia, emoção, pausas e intensidade, consentimento obrigatório para voz clonada |
 | Legendas | `criativo/edit/overlays.py` | Blocos curtos sincronizados com a fala, uma palavra destacada no máximo, título e selo discretos |
-| Edição | `criativo/edit/planner.py` | Cortes acompanham as frases, estilo `natural` (planos longos) ou `dinamico`, sem repetir trechos |
-| Render | `criativo/edit/render.py` | 1080x1920, corte seco, narração normalizada a -14 LUFS, som original a 12%, música opcional |
+| Edição | `criativo/edit/planner.py` | Um vídeo de origem por padrão (no máximo dois), ordem original preservada, cada fala começa onde a imagem mostra o que ela diz (trecho fixado ou dica de cena), estilo `natural` ou `dinamico` |
+| Análise visual | `criativo/media/vision.py` | CLIP local e gratuito: compara quadros do vídeo com a dica de cena de cada fala |
+| Render | `criativo/edit/render.py` | 1080x1920, corte seco, narração normalizada a -14 LUFS. O áudio original dos vídeos é sempre descartado; música só se for autorizada |
 | Tarefas | `criativo/jobs.py`, `criativo/worker.py` | Fila Celery/Redis, vários vídeos em paralelo, progresso, cancelamento e erro visível |
 | API | `criativo/api/app.py` | Endpoints para produtos, materiais, vozes, projetos, criativos, versões e tarefas (com SSE) |
 
@@ -28,6 +29,7 @@ Requisitos do sistema: Python 3.11 ou 3.12, `ffmpeg`, `espeak-ng` (usado pelo Ko
 python3.12 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev,kokoro]"          # voz Kokoro (leve, roda em CPU)
 pip install -e ".[chatterbox]"          # opcional: clonagem de voz autorizada (melhor com GPU)
+pip install -e ".[vision]"              # opcional: análise visual com CLIP
 ```
 
 Variáveis principais (prefixo `CRIATIVO_`): `DATABASE_URL` (padrão SQLite; use PostgreSQL em produção),
@@ -46,7 +48,8 @@ Documentação interativa da API em `http://localhost:8000/docs`.
 Exemplo sem servidor:
 
 ```bash
-python scripts/produzir_exemplo.py --video esteira1.mp4 --video esteira2.mp4 --provider kokoro --voice pf_dora
+python scripts/produzir_exemplo.py --video esteira.mp4 --script scripts/exemplos/esteira_heroi_sem_tempo.json \
+    --provider kokoro --voice pf_dora
 ```
 
 ## Fluxo pela API

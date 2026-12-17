@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from .models import Offer, Product
 from .script import Script
 
-MAX_TITLE_CHARS = 48
+MAX_TITLE_CHARS = 32  # título curto: uma linha, lido num relance
 
 
 @dataclass

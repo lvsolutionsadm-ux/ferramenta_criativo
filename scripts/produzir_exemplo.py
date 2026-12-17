@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 from pathlib import Path
@@ -18,14 +19,17 @@ from criativo.pipeline import enqueue  # noqa: E402
 from criativo.storage import get_storage  # noqa: E402
 
 SCRIPT = {
-    "angle": "praticidade / qualquer canto", "mode": "white",
-    "title": "A esteira dobrável que cabe em qualquer canto",
-    "badge": "Condição exclusiva no Saiba Mais",
+    "angle": "falta de tempo / caminhar em casa", "mode": "white",
+    "title": "Caminhe sem sair de casa",
     "lines": [
-        {"text": "Essa é a esteira dobrável que cabe em qualquer canto da casa.", "role": "hook", "highlight": ["qualquer canto"], "fact_refs": [0]},
-        {"text": "Você abre em segundos, treina no seu horário, e depois dobra e guarda.", "role": "demo", "highlight": ["guarda"], "fact_refs": [0]},
-        {"text": "Tem painel digital com tempo, velocidade e calorias.", "role": "benefit", "highlight": ["painel"], "fact_refs": [1]},
-        {"text": "Confira a condição exclusiva clicando em Saiba Mais.", "role": "cta"},
+        {"text": "Se você vive sem tempo pra academia, olha essa solução que cabe dentro de casa.", "role": "hook", "scene_hint": "pessoa caminhando na esteira dentro de casa"},
+        {"text": "É uma esteira compacta: você liga, sobe e já começa a caminhar, no seu horário.", "role": "demo", "highlight": ["horário"], "scene_hint": "pessoa caminhando na esteira"},
+        {"text": "Sem trânsito, sem mensalidade e sem depender de ninguém.", "role": "benefit", "highlight": ["mensalidade"]},
+        {"text": "E quando termina, ela dobra e fica fininha pra guardar.", "role": "demo", "highlight": ["dobra"], "fact_refs": [0], "scene_hint": "pessoa dobrando a esteira"},
+        {"text": "Encosta na parede e o espaço volta ao normal.", "role": "benefit", "fact_refs": [0], "scene_hint": "esteira dobrada no chão"},
+        {"text": "O painel digital mostra tempo, velocidade, distância e calorias.", "role": "benefit", "highlight": ["painel"], "fact_refs": [1], "scene_hint": "painel digital da esteira"},
+        {"text": "Quer caminhar de novo? É só abrir e subir.", "role": "demo", "scene_hint": "pessoa abrindo a esteira"},
+        {"text": "Toque em Saiba Mais e confira a condição exclusiva.", "role": "cta", "scene_hint": "pessoa caminhando na esteira"},
     ],
 }
 
@@ -38,6 +42,7 @@ def main() -> None:
     ap.add_argument("--voice", default="pf_dora")
     ap.add_argument("--edit-style", default="natural", choices=["natural", "dinamico"])
     ap.add_argument("--out", default="exemplo.mp4")
+    ap.add_argument("--script", help="roteiro em JSON (\"$0\", \"$1\"... = vídeos na ordem de --video)")
     a = ap.parse_args()
 
     init_db()
@@ -48,14 +53,21 @@ def main() -> None:
         ])
         db.add(p); db.flush()
         db.add(Offer(product_id=p.id, show_price=False))
+        ids = []
         for v in a.video:
-            library.import_file(db, Path(v), Path(v).name, AssetOrigin.USER_UPLOAD, product_id=p.id,
-                                authorized_by=a.authorized_by)
+            ids.append(library.import_file(db, Path(v), Path(v).name, AssetOrigin.USER_UPLOAD, product_id=p.id,
+                                           authorized_by=a.authorized_by).id)
+        script = json.loads(Path(a.script).read_text()) if a.script else SCRIPT
+        script.pop("_nota", None)
+        for line in script["lines"]:
+            ref = line.get("asset_id")
+            if isinstance(ref, str) and ref.startswith("$"):
+                line["asset_id"] = ids[int(ref[1:])]
         voice = Voice(name=a.voice, provider=a.provider, provider_voice_id=a.voice)
         db.add(voice); db.flush()
         proj = Project(product_id=p.id, name="Exemplo", settings={"voice_id": voice.id, "edit_style": a.edit_style})
         db.add(proj); db.flush()
-        c = Creative(project_id=proj.id, script=SCRIPT, angle=SCRIPT["angle"])
+        c = Creative(project_id=proj.id, script=script, angle=script.get("angle", ""))
         db.add(c); db.flush()
         cid = c.id
     job_id = enqueue(cid)

@@ -1,0 +1,22 @@
+{
+  "angle": "falta de tempo / caminhar em casa",
+  "mode": "white",
+  "title": "Caminhe sem sair de casa",
+  "_nota": "Roteiro escrito a partir do vídeo: cada fala segue o que a imagem mostra naquele momento. \"$0\" = primeiro vídeo informado.",
+  "lines": [
+    {"text": "Se você vive sem tempo pra academia, olha essa esteira que cabe dentro de casa.", "role": "hook",
+     "asset_id": "$0", "source_in": 0.2},
+    {"text": "Ela é dobrável: abaixa a barra e ela fica fininha.", "role": "demo", "highlight": ["dobrável"],
+     "fact_refs": [0], "asset_id": "$0", "source_in": 6.6},
+    {"text": "Dá pra encostar na parede e liberar o espaço.", "role": "benefit", "fact_refs": [0],
+     "asset_id": "$0", "source_in": 11.0},
+    {"text": "Na hora de treinar, é só levantar a barra e subir.", "role": "demo",
+     "asset_id": "$0", "source_in": 14.2},
+    {"text": "O painel digital mostra tempo, velocidade, distância e calorias.", "role": "benefit",
+     "highlight": ["painel"], "fact_refs": [1], "asset_id": "$0", "source_in": 18.6},
+    {"text": "Sem trânsito, sem mensalidade, no seu horário.", "role": "benefit", "highlight": ["mensalidade"],
+     "asset_id": "$0", "source_in": 33.6},
+    {"text": "Toque em Saiba Mais e confira a condição exclusiva.", "role": "cta",
+     "asset_id": "$0", "source_in": 38.4}
+  ]
+}

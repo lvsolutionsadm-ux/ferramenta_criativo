@@ -14,7 +14,7 @@ class Style:
     height: int = 1920
     fps: int = 30
 
-    title_font_size: int = 56
+    title_font_size: int = 54
     title_bg: tuple = (17, 17, 17, 225)
     title_fg: tuple = (255, 255, 255, 255)
     title_y: float = 0.085            # fração da altura (topo do bloco)
@@ -36,7 +36,8 @@ class Style:
     pad_y: int = 16
     radius: int = 26
 
-    original_audio_volume: float = 0.12  # som original abaixo da narração
+    # O áudio original dos vídeos é sempre descartado: ele pode ter a voz de outra pessoa
+    # ou música de terceiros. A trilha final tem só a narração (e música autorizada, se houver).
     music_volume: float = 0.08
 
 

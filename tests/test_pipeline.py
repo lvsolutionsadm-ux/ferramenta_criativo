@@ -29,13 +29,13 @@ def _setup(client, sample_video):
     assert r.json()["authorization_status"] == "authorized"
     voice = client.post("/voices", data={"name": "Teste", "provider": "espeak-test"}).json()
     proj = client.post("/projects", json={"product_id": prod["id"], "name": "Esteira",
-                                          "settings": {"voice_id": voice["id"], "edit_style": "dinamico"}}).json()
+                                          "settings": {"voice_id": voice["id"], "edit_style": "dinamico", "max_sources": 1}}).json()
     return prod, proj
 
 
 SCRIPT = {
     "angle": "praticidade", "mode": "white",
-    "title": "A esteira que cabe em qualquer canto",
+    "title": "Cabe em qualquer canto",
     "badge": "Condição exclusiva no Saiba Mais",
     "lines": [
         {"text": "Sem tempo pra ir pra academia?", "role": "hook"},

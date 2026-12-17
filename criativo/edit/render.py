@@ -2,7 +2,7 @@
 
 Etapa 1: cada trecho é recortado, enquadrado em 1080x1920 (preenche a tela, sem tarjas) e normalizado.
 Etapa 2: os trechos são unidos com corte seco, as imagens de título/legendas entram por cima e o
-áudio final mistura a narração com o som original bem baixo (e música opcional).
+áudio final é só a narração (e música autorizada, se houver). O som original é descartado.
 """
 from __future__ import annotations
 
@@ -15,25 +15,19 @@ from .planner import EditSpec
 from .style import Style
 
 
-def _render_segment(src: Path, has_audio: bool, src_in: float, dur: float, out: Path, style: Style,
-                    should_cancel) -> Path:
+def _render_segment(src: Path, src_in: float, dur: float, out: Path, style: Style, should_cancel) -> Path:
     vf = (f"scale={style.width}:{style.height}:force_original_aspect_ratio=increase,"
           f"crop={style.width}:{style.height},setsar=1,fps={style.fps},format=yuv420p")
-    cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{src_in:.3f}", "-t", f"{dur:.3f}", "-i", str(src)]
-    if not has_audio:
-        cmd += ["-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=48000:cl=stereo"]
-    cmd += ["-vf", vf, "-map", "0:v:0", "-map", "0:a:0" if has_audio else "1:a:0",
-            "-af", "aresample=48000,aformat=channel_layouts=stereo",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "pcm_s16le",
-            "-t", f"{dur:.3f}", str(out).replace(".mp4", ".mov")]
-    out = Path(str(out).replace(".mp4", ".mov"))
-    run(cmd, should_cancel)
+    out = out.with_suffix(".mov")
+    run(["ffmpeg", "-y", "-v", "error", "-ss", f"{src_in:.3f}", "-t", f"{dur:.3f}", "-i", str(src),
+         "-vf", vf, "-map", "0:v:0", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+         "-t", f"{dur:.3f}", str(out)], should_cancel)
     return out
 
 
 def render_video(
     spec: EditSpec,
-    sources: dict[str, tuple[Path, bool]],
+    sources: dict[str, Path],
     overlays: list[Overlay],
     narration_wav: Path,
     out_path: Path,
@@ -48,8 +42,7 @@ def render_video(
     clips = []
     n = len(spec.segments)
     for i, seg in enumerate(spec.segments):
-        src, has_audio = sources[seg.asset_id]
-        clips.append(_render_segment(src, has_audio, seg.src_in, seg.duration, work_dir / f"seg{i:03d}.mp4",
+        clips.append(_render_segment(sources[seg.asset_id], seg.src_in, seg.duration, work_dir / f"seg{i:03d}.mp4",
                                      style, should_cancel))
         if on_progress:
             on_progress(0.7 * (i + 1) / n)
@@ -78,16 +71,13 @@ def render_video(
         last = tag
     vout = last if overlays else "0:v"
 
-    # Narração normalizada para o padrão de redes sociais; som original baixo por baixo.
+    # Narração normalizada para o padrão de redes sociais. O som original não entra.
     parts.append("[1:a]aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=9[nar]")
-    parts.append(f"[0:a]volume={style.original_audio_volume}[orig]")
-    mix_inputs = "[nar][orig]"
-    count = 2
     if music is not None:
         parts.append(f"[{music_idx}:a]aformat=channel_layouts=stereo,volume={style.music_volume}[mus]")
-        mix_inputs += "[mus]"
-        count += 1
-    parts.append(f"{mix_inputs}amix=inputs={count}:duration=first:normalize=0,alimiter=limit=0.95[aout]")
+        parts.append("[nar][mus]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[aout]")
+    else:
+        parts.append("[nar]alimiter=limit=0.95[aout]")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     cmd = ["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(parts),
