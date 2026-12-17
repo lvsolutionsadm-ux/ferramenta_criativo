@@ -13,6 +13,8 @@ class Storage(Protocol):
     def get_file(self, key: str, local_path: Path) -> Path: ...
     def exists(self, key: str) -> bool: ...
     def url(self, key: str, expires: int = 3600) -> str: ...
+    def delete_prefix(self, prefix: str) -> None: ...
+    def size(self, key: str) -> int | None: ...
 
 
 class LocalStorage:
@@ -47,6 +49,17 @@ class LocalStorage:
     def url(self, key: str, expires: int = 3600) -> str:
         return f"/files/{key}"
 
+    def delete_prefix(self, prefix: str) -> None:
+        p = self.path(prefix.rstrip("/"))
+        if p.is_dir():
+            shutil.rmtree(p, ignore_errors=True)
+        elif p.exists():
+            p.unlink()
+
+    def size(self, key: str) -> int | None:
+        p = self.path(key)
+        return p.stat().st_size if p.exists() else None
+
 
 class S3Storage:
     def __init__(self, bucket: str):
@@ -70,6 +83,17 @@ class S3Storage:
             return True
         except Exception:
             return False
+
+    def delete_prefix(self, prefix: str) -> None:
+        resp = self.client.list_objects_v2(Bucket=self.bucket, Prefix=prefix.rstrip("/") + "/")
+        for obj in resp.get("Contents", []):
+            self.client.delete_object(Bucket=self.bucket, Key=obj["Key"])
+
+    def size(self, key: str) -> int | None:
+        try:
+            return int(self.client.head_object(Bucket=self.bucket, Key=key)["ContentLength"])
+        except Exception:
+            return None
 
     def url(self, key: str, expires: int = 3600) -> str:
         return self.client.generate_presigned_url(

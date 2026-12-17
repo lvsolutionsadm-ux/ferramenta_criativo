@@ -5,8 +5,6 @@ Nenhum material entra num render sem autorização registrada. Vídeos de tercei
 """
 from __future__ import annotations
 
-import shutil
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 

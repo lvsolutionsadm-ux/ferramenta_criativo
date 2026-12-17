@@ -21,6 +21,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("CRIATIVO_STORAGE_ROOT", str(tmp_path / "storage"))
     monkeypatch.setenv("CRIATIVO_WORK_DIR", str(tmp_path / "work"))
     monkeypatch.setenv("CRIATIVO_EAGER_JOBS", "1")
+    monkeypatch.setenv("CRIATIVO_SEED_VOICES", "0")
     from criativo.db import init_db, reset_engine
 
     reset_engine()

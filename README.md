@@ -1,4 +1,49 @@
-# Inteligência criativa
+# AI Creative Studio
+
+Plataforma visual para criar e analisar anúncios em vídeo (TikTok, Kwai, Reels). Sem terminal de comandos:
+tudo é feito pelo navegador em `http://localhost:8000`.
+
+## Como usar
+
+```bash
+pip install -e ".[dev,kokoro]"
+export GEMINI_API_KEY=...        # chave gratuita em aistudio.google.com/apikey
+uvicorn criativo.api.app:app
+```
+
+Abra `http://localhost:8000`. Não precisa de Redis: as produções rodam em segundo plano no próprio servidor
+(`CRIATIVO_JOB_RUNNER=thread`, padrão). Para usar a fila Celery/Redis, `CRIATIVO_JOB_RUNNER=celery`.
+O Painel mostra o que ainda falta instalar ou configurar.
+
+| Aba | O que faz |
+| --- | --- |
+| Painel | Total de criativos, em processamento, finalizados, análises realizadas, últimas produções e o que falta configurar |
+| Criar criativo | Envio de exatamente dois vídeos (prévia, duração, tamanho, substituir e remover), configurações e o botão GERAR CRIATIVO com as 7 etapas ao vivo. No fim: player, baixar, nova versão, refazer copy, alterar narração, editar título e editar configurações |
+| Analisar criativo | Vídeo do anúncio + prints das métricas. A IA assiste ao vídeo (quadros e áudio), lê os números dos prints e entrega o relatório em 6 partes |
+| Vozes | Biblioteca: vozes prontas (Kokoro) e clonadas por áudio de referência com autorização registrada, amostra, voz padrão, características, editar, substituir áudio e excluir |
+| Galeria | Todos os criativos com vídeo, data, produto, copy, voz, configurações e vídeos originais. Assistir, baixar, excluir e criar nova versão |
+
+### Como o estúdio une os dois vídeos (`criativo/studio.py`)
+
+1. **Analisando vídeos**: cada vídeo é dividido em cenas pela IA com visão (`intel/video_analysis.py`).
+2. **Selecionando cenas**: análise conjunta (`intel/combined_analysis.py`) com quadros dos dois vídeos e o áudio
+   original: mesmo produto? características reais, cenas repetidas ou fracas, melhores ganchos, estratégia e
+   sequência. Se os vídeos não tiverem relação, a plataforma para e pergunta antes de produzir.
+3. **Criando copy**: copy original no estilo White, Moderada ou Agressiva, uma fala por cena, intercalando os dois
+   vídeos. É conferida automaticamente e reescrita se: repetir 5 palavras seguidas da narração ou do texto original,
+   usar cena marcada para evitar, deixar de usar um dos vídeos, tiver frase genérica, ou citar preço, desconto,
+   frete, escassez ou promessa que não foram informados.
+4. **Gerando narração**: voz da biblioteca; valores como "R$ 89,90" são lidos por extenso. Sem narração, a copy vira texto na tela.
+5. **Sincronizando legendas**: legenda limpa, sem caixa colorida, sincronizada com a fala.
+6. **Editando vídeo**: cortes nas cenas escolhidas, na ordem decidida pelo roteiro (`edit/planner.py`, `sequence_timeline`).
+7. **Renderizando**: MP4 1080x1920. Título discreto no topo (opcional), preço discreto só no fim (opcional),
+   música do usuário em volume moderado (opcional). O áudio original dos vídeos não entra.
+
+API usada pela interface: `/api/...` (documentação em `http://localhost:8000/docs`).
+
+---
+
+# Motor (detalhes técnicos)
 
 Pipeline real de produção de criativos de vídeo 9:16 para TikTok, Kwai e Reels, orientado à conversão:
 roteiro → verificação da copy → narração → cenas → legendas → render, com fila assíncrona, progresso,

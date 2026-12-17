@@ -34,3 +34,21 @@ def generate_task(job_id: str) -> str:
     init_db()
     run_generation(job_id)
     return job_id
+
+
+@celery_app.task(name="criativo.studio")
+def studio_task(job_id: str) -> str:
+    from .studio import run_studio
+
+    init_db()
+    run_studio(job_id)
+    return job_id
+
+
+@celery_app.task(name="criativo.analysis")
+def analysis_task(job_id: str) -> str:
+    from .ad_review import run_ad_analysis
+
+    init_db()
+    run_ad_analysis(job_id)
+    return job_id

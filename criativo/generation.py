@@ -128,12 +128,7 @@ def enqueue_generation(project_id: str, params: dict) -> str:
         db.add(job)
         db.flush()
         job_id = job.id
-    if get_settings().eager_jobs:
-        run_generation(job_id)
-    else:
-        from .worker import generate_task
+    from .runner import submit
 
-        res = generate_task.delay(job_id)
-        with session_scope() as db:
-            db.get(Job, job_id).worker_task_id = res.id
+    submit("generate", job_id)
     return job_id

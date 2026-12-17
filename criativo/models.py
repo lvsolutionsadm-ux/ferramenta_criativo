@@ -91,6 +91,7 @@ class Asset(Base):
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     height: Mapped[int | None] = mapped_column(Integer, nullable=True)
     has_audio: Mapped[bool] = mapped_column(Boolean, default=False)
+    size_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     origin: Mapped[AssetOrigin] = mapped_column(Enum(AssetOrigin))
     license_type: Mapped[str] = mapped_column(String(200), default="")
@@ -130,6 +131,12 @@ class Voice(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Parâmetros padrão: {"speed": 1.0, "energy": 0.5, "emotion": "neutral", "pause_scale": 1.0}
     default_params: Mapped[dict] = mapped_column(JSON, default=dict)
+    # Características para organizar a biblioteca (ex.: ["feminina", "calma", "jovem"]).
+    tags: Mapped[list | None] = mapped_column(JSON, nullable=True, default=list)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True, default="")
+    is_default: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
+    # Amostra gerada com a própria voz, para ouvir na biblioteca.
+    sample_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -141,6 +148,10 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(200))
     # Configurações vigentes do projeto (modo de copy, voz, estilo de edição, preço...).
     settings: Mapped[dict] = mapped_column(JSON, default=dict)
+    # "studio" = criativo feito no estúdio a partir de dois vídeos enviados.
+    kind: Mapped[str | None] = mapped_column(String(20), nullable=True, default="")
+    # Análise conjunta dos vídeos (relação entre eles, produto, cenas, estratégia).
+    analysis: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     creatives: Mapped[list["Creative"]] = relationship(back_populates="project", cascade="all, delete-orphan")
@@ -188,9 +199,30 @@ class Job(Base):
     status: Mapped[JobStatus] = mapped_column(Enum(JobStatus), default=JobStatus.QUEUED)
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     step: Mapped[str] = mapped_column(String(200), default="")
+    # Etapa numerada mostrada na interface (1 = analisando vídeos ... 7 = renderizando).
+    stage: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
     error: Mapped[str] = mapped_column(Text, default="")
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     worker_task_id: Mapped[str] = mapped_column(String(100), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AdAnalysis(Base):
+    """Análise de um anúncio já publicado: vídeo + prints das métricas -> relatório."""
+
+    __tablename__ = "ad_analyses"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    video_key: Mapped[str] = mapped_column(String(500))
+    video_filename: Mapped[str] = mapped_column(String(300), default="")
+    duration: Mapped[float | None] = mapped_column(Float, nullable=True)
+    metrics_keys: Mapped[list] = mapped_column(JSON, default=list)
+    job_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Números lidos dos prints e relatório final.
+    metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    report: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
