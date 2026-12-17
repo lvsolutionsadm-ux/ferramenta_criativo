@@ -40,6 +40,10 @@ def main() -> None:
     ap.add_argument("--authorized-by", default="administrador")
     ap.add_argument("--provider", default="kokoro")
     ap.add_argument("--voice", default="pf_dora")
+    ap.add_argument("--voice-mp3", help="voz clonada a partir de um MP3 autorizado (usa Chatterbox)")
+    ap.add_argument("--consent-holder", default="", help="dona da voz do --voice-mp3")
+    ap.add_argument("--consent-declared-by", default="", help="quem declara a autorização")
+    ap.add_argument("--consent-note", default="", help="como a pessoa autorizou")
     ap.add_argument("--edit-style", default="natural", choices=["natural", "dinamico"])
     ap.add_argument("--out", default="exemplo.mp4")
     ap.add_argument("--layout", choices=["legenda", "oferta"], help="formato: título + legenda, ou título + oferta")
@@ -77,8 +81,15 @@ def main() -> None:
             ref = line.get("asset_id")
             if isinstance(ref, str) and ref.startswith("$"):
                 line["asset_id"] = ids[int(ref[1:])]
-        voice = Voice(name=a.voice, provider=a.provider, provider_voice_id=a.voice)
-        db.add(voice); db.flush()
+        if a.voice_mp3:
+            from criativo.voices import add_cloned_voice
+
+            voice = add_cloned_voice(db, name=Path(a.voice_mp3).stem, reference=Path(a.voice_mp3),
+                                     consent_holder=a.consent_holder, declared_by=a.consent_declared_by,
+                                     consent_note=a.consent_note)
+        else:
+            voice = Voice(name=a.voice, provider=a.provider, provider_voice_id=a.voice)
+            db.add(voice); db.flush()
         proj = Project(product_id=p.id, name="Exemplo", settings={"voice_id": voice.id, "edit_style": a.edit_style,
                                                                  **({"layout": a.layout} if a.layout else {})})
         db.add(proj); db.flush()
