@@ -86,15 +86,25 @@ function renderAll() { renderCtx(); renderProduct(); renderAssets(); renderLote(
 
 function renderCtx() {
   const p = product(), pr = project(), o = p?.offer;
-  $("ctx").innerHTML = [
-    `<span>Produto: <b>${esc(p?.name || "nenhum")}</b></span>`,
-    `<span>Projeto: <b>${esc(pr?.name || "nenhum")}</b></span>`,
-    `<span>Oferta: <b>${o && (o.promo_price || o.discount_pct || o.free_shipping) ? esc(offerLine(o)) : "sem oferta"}</b></span>`,
-  ].join("");
+  $("eyebrow").textContent = [p?.name, pr?.name].filter(Boolean).join("  ·  ") || "Comece cadastrando um produto";
+  renderStats();
   const opts = (list, sel) => list.map((x) => `<option value="${esc(x.id)}"${x.id === sel ? " selected" : ""}>${esc(x.name)}</option>`).join("");
   $("prodSel").innerHTML = S.products.length ? opts(S.products, S.productId) : `<option value="">Nenhum produto ainda</option>`;
   $("projSel").innerHTML = S.projects.length ? opts(S.projects, S.projectId) : `<option value="">Nenhum projeto ainda</option>`;
   $("galSel").innerHTML = $("projSel").innerHTML;
+}
+function renderStats() {
+  const o = product()?.offer;
+  const ready = S.creatives.filter((c) => c.video_url).length;
+  const act = S.jobs.filter((j) => ACTIVE.includes(j.status)).length;
+  const tiles = [
+    ["Vídeos prontos", ready, `de ${S.creatives.length} no projeto`, "#galeria"],
+    ["Em andamento", act, act ? "acompanhe ao lado" : "nada na fila", "#painel"],
+    ["Vozes ativas", S.voices.length, `${S.lote.voices.length} no lote`, "#vozes"],
+    ["Oferta", o && (o.promo_price || o.discount_pct || o.free_shipping) ? (o.show_price && o.promo_price ? brl(o.promo_price) : o.discount_pct ? o.discount_pct + "% off" : "Frete grátis") : "—",
+      o ? [o.discount_pct && o.show_price && o.promo_price ? o.discount_pct + "% off" : "", o.free_shipping ? "frete grátis" : ""].filter(Boolean).join(" · ") || "cadastrada" : "sem oferta", "#produto"],
+  ];
+  $("ctx").innerHTML = tiles.map(([l, v, sub, h], i) => `<a class="stat${i === 1 && act ? " hot" : ""}" href="${h}"><span>${esc(l)}</span><b>${esc(v)}</b><small>${esc(sub)}</small></a>`).join("");
 }
 function offerLine(o) {
   const bits = [];
@@ -217,6 +227,7 @@ function renderLote() {
       <div class="tg">Oferta<div class="seg"><button type="button" data-i="${i}" data-k="off" data-v="1" class="${s.off ? "on" : ""}">Sim</button><button type="button" data-i="${i}" data-k="off" data-v="0" class="${!s.off ? "on" : ""}">Não</button></div></div>
       <span class="fmt">${LAYOUT[l]}</span></div>`;
   }).join("");
+  if ($("ctx").childElementCount) renderStats();
 }
 $("slots").addEventListener("click", (e) => {
   const d = e.target.dataset; if (d.i == null) return;
@@ -351,7 +362,7 @@ function renderGallery() {
     const l = c.settings?.layout ?? null;
     const media = c.video_url ? `<video src="${esc(c.video_url)}" controls preload="metadata" playsinline></video>`
       : `<div class="ph"><div>${j && ACTIVE.includes(j.status) ? esc(j.step) + `<div class="bar"><i style="width:${Math.round(j.progress * 100)}%"></i></div>` : j ? esc(STATUS[j.status] || j.status) : "Roteiro pronto, vídeo ainda não produzido"}</div></div>`;
-    return `<article class="vid">${media}<div class="meta"><b>Vídeo ${esc(c.slot)}${c.version > 1 ? " · versão " + esc(c.version) : ""}</b>
+    return `<article class="vid"><div class="vw">${media}<span class="num">#${esc(c.slot)}</span></div><div class="meta"><b>Vídeo ${esc(c.slot)}${c.version > 1 ? " · versão " + esc(c.version) : ""}</b>
       <span class="muted">${esc(c.script?.title || c.angle)}</span>
       <div class="row"><span class="tag">${LAYOUT[l]}</span>${c.settings?.voice_id ? `<span class="tag">${esc(voiceName(c.settings.voice_id))}</span>` : ""}</div>
       ${c.video_url ? `<a href="${esc(c.video_url)}" download>Baixar MP4 ↓</a>` : ""}</div></article>`;
@@ -379,7 +390,7 @@ async function poll() {
       seen[j.id] = j.status;
     }
     if (changed) await loadCreatives();
-    renderJobs(); renderGallery();
+    renderJobs(); renderGallery(); renderStats();
     const act = S.jobs.filter((j) => ACTIVE.includes(j.status)).length;
     $("conn").textContent = (LIVE ? "Conectado" : "Demonstração") + (act ? ` · ${act} rodando` : "");
   } catch {}
