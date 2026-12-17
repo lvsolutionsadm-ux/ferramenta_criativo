@@ -76,7 +76,9 @@ def test_gera_criativos_diferentes_a_partir_das_cenas(client, sample_video):
         asset = client.post("/assets/upload", files={"file": ("e.mp4", f, "video/mp4")},
                             data={"origin": "user_upload", "product_id": prod["id"], "authorized_by": "Leo"}).json()
     voice = client.post("/voices", data={"name": "T", "provider": "espeak-test"}).json()
-    proj = client.post("/projects", json={"product_id": prod["id"], "name": "P", "settings": {"voice_id": voice["id"]}}).json()
+    voice2 = client.post("/voices", data={"name": "T2", "provider": "espeak-test"}).json()
+    proj = client.post("/projects", json={"product_id": prod["id"], "name": "P",
+                                          "settings": {"voice_ids": [voice["id"], voice2["id"]]}}).json()
 
     job = client.post(f"/projects/{proj['id']}/generate", json={"layouts": ["legenda", "oferta"], "mode": "moderado"}).json()
     assert job["status"] == "succeeded", job["error"]
@@ -93,6 +95,7 @@ def test_gera_criativos_diferentes_a_partir_das_cenas(client, sample_video):
     assert creatives[0]["script"]["title"] == "Treine sem sair de casa"
     assert creatives[1]["settings"]["layout"] == "oferta" and creatives[1]["script"]["badge"] == "30% de desconto"
     assert all(l["tag"] == "" for c in creatives for l in c["script"]["lines"])
+    assert [c["settings"]["voice_id"] for c in creatives] == [voice["id"], voice2["id"]]  # uma voz por vídeo
     # a análise do produto e do vídeo foi salva e reaproveitada
     assert sum(1 for n, _ in client.fake.calls if n == "VideoAnalysis") == 1
     assert client.get(f"/products/{prod['id']}").json()["analysis"]["o_que_e"] == "esteira dobrável"

@@ -87,15 +87,21 @@ def run_generation(job_id: str) -> None:
         rep.progress(f"criando {n} estratégias e roteiros", 0.55)
         results = generate_variations(product, offer, product.analysis, videos, n, mode,
                                       preferences=settings.get("preferences", []), layouts=layouts)
+        # vozes do lote: alterna ou sorteia entre as vozes escolhidas no projeto
+        from .voices import assign_voices
+
+        voice_ids = settings.get("voice_ids") or ([settings["voice_id"]] if settings.get("voice_id") else [])
+        voices = assign_voices(voice_ids, len(results), settings.get("voice_strategy", "alternar"))
         created = []
         with session_scope() as db:
             project = db.get(Project, project_id)
             slot = max((c.slot for c in project.creatives), default=0)
-            for st, script, issues, layout in results:
+            for k, (st, script, issues, layout) in enumerate(results):
                 slot += 1
                 c = Creative(project_id=project_id, slot=slot, version=1, angle=st.angulo,
                              script=script.model_dump(mode="json"),
                              settings={"mode": mode, "strategy": st.model_dump(), "layout": layout,
+                                       **({"voice_id": voices[k]} if voices else {}),
                                        "warnings": [i.as_dict() for i in issues]})
                 db.add(c)
                 db.flush()
