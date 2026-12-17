@@ -81,6 +81,16 @@ def get_product(product_id: str):
         return {**_row(p), "offers": [_row(o) for o in p.offers]}
 
 
+@app.patch("/products/{product_id}")
+def update_product(product_id: str, body: ProductIn):
+    with session_scope() as db:
+        p = _get(db, Product, product_id)
+        for k, v in body.model_dump(exclude={"facts"}).items():
+            setattr(p, k, v)
+        p.facts = [f.model_dump() for f in body.facts]
+        return _row(p)
+
+
 @app.put("/products/{product_id}/offer")
 def set_offer(product_id: str, body: OfferIn):
     """Define a oferta vigente. A anterior fica desativada (histórico preservado)."""
@@ -379,3 +389,64 @@ def get_file(key: str):
     if not p.exists():
         raise HTTPException(404)
     return FileResponse(p)
+
+
+# ---------- Listagens usadas pela interface web ----------
+
+@app.get("/health")
+def health():
+    return {"ok": True, "app": "criativo"}
+
+
+@app.get("/products")
+def list_products():
+    with session_scope() as db:
+        out = []
+        for p in db.scalars(select(Product).order_by(Product.created_at.desc())):
+            offer = next((o for o in p.offers if o.active), None)
+            out.append({**_row(p), "offer": _row(offer) if offer else None})
+        return out
+
+
+@app.get("/projects")
+def list_projects(product_id: str | None = None):
+    with session_scope() as db:
+        q = select(Project)
+        if product_id:
+            q = q.where(Project.product_id == product_id)
+        return [_row(p) for p in db.scalars(q.order_by(Project.created_at.desc()))]
+
+
+@app.get("/creatives")
+def list_creatives(project_id: str | None = None, limit: int = 100):
+    with session_scope() as db:
+        q = select(Creative)
+        if project_id:
+            q = q.where(Creative.project_id == project_id)
+        st = get_storage()
+        out = []
+        for c in db.scalars(q.order_by(Creative.created_at.desc()).limit(min(limit, 500))):
+            row = _row(c)
+            row["video_url"] = st.url(c.output_key) if c.output_key else None
+            out.append(row)
+        return out
+
+
+@app.get("/jobs")
+def list_jobs(limit: int = 30):
+    with session_scope() as db:
+        return [_row(j) for j in db.scalars(select(Job).order_by(Job.created_at.desc()).limit(min(limit, 200)))]
+
+
+# ---------- Interface web (pasta web/) ----------
+
+_WEB = Path(__file__).resolve().parents[2] / "web"
+if _WEB.is_dir():
+    from fastapi.responses import RedirectResponse
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/app", StaticFiles(directory=_WEB, html=True), name="web")
+
+    @app.get("/", include_in_schema=False)
+    def _root():
+        return RedirectResponse("/app/")

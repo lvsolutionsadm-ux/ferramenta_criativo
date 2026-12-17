@@ -92,6 +92,23 @@ python scripts/produzir_exemplo.py --video esteira.mp4 --script scripts/exemplos
 6. `POST /creatives/{id}/produce` cria a tarefa; acompanhe em `GET /jobs/{id}/events`; cancele com `POST /jobs/{id}/cancel`.
 7. `POST /creatives/{id}/versions` gera nova versão mudando só o que foi pedido.
 
+## Interface web
+
+A pasta `web/` tem o painel da ferramenta (HTML, CSS e JavaScript puros, sem build). Com a API rodando,
+abra `http://localhost:8000`: a raiz redireciona para `/app/`.
+
+| Aba | O que faz |
+| --- | --- |
+| Painel | Terminal de comandos ("gerar 4 vídeos, 2 com legenda e 2 com oferta, modo moderado", "status", "cancelar") e progresso das tarefas com botão de cancelar |
+| Produto e oferta | Produto com fatos comprovados, oferta vigente com prévia do selo e envio dos vídeos autorizados |
+| Vídeos do lote | Tom da copy, estilo de edição, vozes do lote (alternar ou sortear) e, por vídeo, legenda sim/não e oferta sim/não |
+| Vozes | Biblioteca de vozes, voz nova por MP3 com autorização registrada e vozes prontas do Kokoro |
+| Galeria | Vídeos do projeto com filtro por formato e download |
+
+Sem o servidor (por exemplo, abrindo a pasta numa hospedagem estática), o painel entra em modo demonstração:
+dados de exemplo e geração simulada no navegador. Para forçar esse modo, use `?demo` no endereço.
+Na demonstração, a galeria procura os vídeos de exemplo em `web/demo/` (não versionados).
+
 ## Testes
 
 ```bash

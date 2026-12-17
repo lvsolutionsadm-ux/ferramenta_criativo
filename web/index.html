@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferramenta de criativos</title>
+<meta name="claude:search" content="Painel web de uma ferramenta que produz criativos de vídeo vertical para TikTok, Kwai e Reels. Tem um terminal de comandos, cadastro de produto e oferta, configuração do lote com legenda ou oferta por vídeo, biblioteca de vozes por MP3 com autorização, progresso das tarefas com cancelar e uma galeria dos vídeos prontos. Parece um estúdio de anúncios em vídeo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap topin">
+    <a class="logo" href="#painel"><span class="mark" aria-hidden="true"></span>Criativo</a>
+    <nav class="tabs scroll" aria-label="Seções">
+      <a href="#painel" data-view="painel">Painel</a>
+      <a href="#produto" data-view="produto">Produto e oferta</a>
+      <a href="#lote" data-view="lote">Vídeos do lote</a>
+      <a href="#vozes" data-view="vozes">Vozes</a>
+      <a href="#galeria" data-view="galeria">Galeria</a>
+    </nav>
+    <div class="pill" id="conn" title="">Conectando…</div>
+  </div>
+</header>
+<div class="demo-note" id="demoNote" hidden>
+  <div class="wrap">Prévia com dados de exemplo. A geração de vídeo é simulada aqui; para produzir de verdade, rode a ferramenta no seu computador e abra <code>http://localhost:8000</code>.</div>
+</div>
+
+<main class="wrap">
+
+<!-- PAINEL -->
+<section class="view" id="v-painel">
+  <div class="hero">
+    <div>
+      <h1>O que vamos produzir hoje?</h1>
+      <p class="lead">Digite um pedido no terminal ou use as abas. Exemplo: <b>gerar 4 vídeos, 2 com legenda e 2 com oferta, modo moderado</b>.</p>
+    </div>
+    <div class="ctx" id="ctx"></div>
+  </div>
+  <div class="grid2">
+    <div class="term" id="term">
+      <div class="termbar"><span>Terminal</span><button class="ghost sm" id="termClear" type="button">Limpar</button></div>
+      <div class="termlog" id="termLog" aria-live="polite"></div>
+      <form class="termin" id="termForm" autocomplete="off">
+        <span aria-hidden="true">›</span>
+        <input id="termInput" name="cmd" placeholder="digite um comando ou “ajuda”" aria-label="Comando">
+        <button type="submit" class="go">Enviar</button>
+      </form>
+      <div class="chips" id="termChips"></div>
+    </div>
+    <div class="card">
+      <div class="cardh"><h2>Tarefas</h2><span class="muted" id="jobsCount"></span></div>
+      <div id="jobs" class="jobs"></div>
+    </div>
+  </div>
+</section>
+
+<!-- PRODUTO -->
+<section class="view" id="v-produto" hidden>
+  <div class="secth">
+    <h1>Produto e oferta</h1>
+    <div class="row">
+      <label class="inl">Produto <select id="prodSel"></select></label>
+      <button type="button" class="ghost" id="prodNew">Novo produto</button>
+    </div>
+  </div>
+  <div class="grid2">
+    <form class="card" id="prodForm">
+      <h2>Produto</h2>
+      <p class="muted">Só entra na copy o que estiver cadastrado aqui como fato comprovado.</p>
+      <label>Nome <input id="pName" required></label>
+      <div class="two">
+        <label>Categoria <input id="pCat"></label>
+        <label>Público-alvo <input id="pAud"></label>
+      </div>
+      <label>Descrição <textarea id="pDesc" rows="3"></textarea></label>
+      <div class="facts">
+        <div class="cardh"><h3>Fatos comprovados</h3><button type="button" class="ghost sm" id="factAdd">Adicionar fato</button></div>
+        <div id="factList"></div>
+      </div>
+      <div class="actions"><button class="primary" type="submit">Salvar produto</button><span class="msg" id="prodMsg"></span></div>
+    </form>
+    <form class="card" id="offerForm">
+      <h2>Oferta vigente</h2>
+      <p class="muted">Preço, desconto, frete e estoque limitado só aparecem nos vídeos se estiverem aqui.</p>
+      <label class="check"><input type="checkbox" id="oShow"> Mostrar preço nos vídeos</label>
+      <div class="three">
+        <label>Preço normal (R$) <input id="oOrig" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        <label>Preço promocional (R$) <input id="oPromo" type="number" step="0.01" min="0" inputmode="decimal"></label>
+        <label>Desconto (%) <input id="oDisc" type="number" step="1" min="0" max="100"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="oShip"> Frete grátis</label>
+      <label>Condições <input id="oCond" placeholder="ex.: em até 12x sem juros"></label>
+      <label class="check"><input type="checkbox" id="oStock"> Estoque limitado (só se for real)</label>
+      <label id="oEvidWrap" hidden>Prova do estoque limitado <input id="oEvid" placeholder="ex.: fornecedor confirmou 40 unidades"></label>
+      <label>Válida até <input id="oUntil" type="date"></label>
+      <div class="offerprev" id="offerPrev"></div>
+      <div class="actions"><button class="primary" type="submit">Salvar oferta</button><span class="msg" id="offerMsg"></span></div>
+    </form>
+  </div>
+  <div class="card">
+    <div class="cardh"><h2>Vídeos do produto</h2><span class="muted">Só vídeo autorizado entra na edição</span></div>
+    <form class="upl" id="assetForm">
+      <label>Arquivo de vídeo <input type="file" id="aFile" accept="video/*" required></label>
+      <label>Origem
+        <select id="aOrigin">
+          <option value="supplier">Cedido pelo fornecedor</option>
+          <option value="user_upload">Gravado por mim</option>
+          <option value="own_production">Produção própria</option>
+          <option value="licensed_stock">Banco com licença</option>
+        </select>
+      </label>
+      <label>Quem autoriza <input id="aBy" placeholder="nome de quem autorizou"></label>
+      <label>Observação <input id="aNote" placeholder="ex.: enviado pelo fornecedor no WhatsApp"></label>
+      <button class="primary" type="submit">Enviar vídeo</button>
+    </form>
+    <div class="assets" id="assetList"></div>
+  </div>
+</section>
+
+<!-- LOTE -->
+<section class="view" id="v-lote" hidden>
+  <div class="secth">
+    <h1>Vídeos do lote</h1>
+    <div class="row">
+      <label class="inl">Projeto <select id="projSel"></select></label>
+      <button type="button" class="ghost" id="projNew">Novo projeto</button>
+    </div>
+  </div>
+  <div class="grid2 lote">
+    <div class="card">
+      <h2>Como o lote vai sair</h2>
+      <div class="field">
+        <span class="lbl">Tom da copy</span>
+        <div class="seg" id="segMode" role="radiogroup">
+          <button type="button" data-v="white">White</button>
+          <button type="button" data-v="moderado">Moderado</button>
+          <button type="button" data-v="agressivo">Agressivo</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="lbl">Edição</span>
+        <div class="seg" id="segEdit" role="radiogroup">
+          <button type="button" data-v="natural">Natural</button>
+          <button type="button" data-v="dinamico">Dinâmica</button>
+        </div>
+      </div>
+      <div class="field">
+        <span class="lbl">Vozes do lote</span>
+        <div class="voicepick" id="voicePick"></div>
+        <div class="seg sm" id="segStrat" role="radiogroup">
+          <button type="button" data-v="alternar">Alternar 1, 2, 1, 2</button>
+          <button type="button" data-v="sortear">Sortear</button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="lShowPrice"> Permitir preço nos vídeos (usa a oferta cadastrada)</label>
+    </div>
+    <div class="card">
+      <div class="cardh">
+        <h2>Vídeos</h2>
+        <div class="stepper">
+          <button type="button" class="ghost sm" id="nMinus" aria-label="Menos um vídeo">−</button>
+          <b id="nVal">4</b>
+          <button type="button" class="ghost sm" id="nPlus" aria-label="Mais um vídeo">+</button>
+        </div>
+      </div>
+      <div class="quick">
+        <button type="button" class="ghost sm" data-q="legenda">Todos com legenda</button>
+        <button type="button" class="ghost sm" data-q="oferta">Todos com oferta</button>
+        <button type="button" class="ghost sm" data-q="meio">Metade e metade</button>
+      </div>
+      <div class="slots" id="slots"></div>
+      <p class="muted small">Legenda “não” vira título + preço/oferta sem legenda. Legenda “sim” com oferta “sim” usa selos de contexto + legenda.</p>
+      <div class="actions"><button class="primary big" type="button" id="genBtn">Gerar vídeos</button><span class="msg" id="genMsg"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- VOZES -->
+<section class="view" id="v-vozes" hidden>
+  <div class="secth"><h1>Vozes</h1><span class="muted">Vozes prontas e vozes clonadas a partir de MP3 com autorização</span></div>
+  <div class="grid2">
+    <div class="card">
+      <h2>Biblioteca</h2>
+      <div class="voices" id="voiceList"></div>
+    </div>
+    <form class="card" id="voiceForm">
+      <h2>Adicionar voz por MP3</h2>
+      <p class="muted">Envie 5 a 20 segundos de fala limpa da pessoa. A voz só é aceita com a autorização registrada.</p>
+      <div class="drop" id="drop">
+        <input type="file" id="vFile" accept="audio/mpeg,audio/mp3,audio/wav,.mp3,.wav" required>
+        <span id="dropTxt">Arraste o MP3 aqui ou clique para escolher</span>
+        <audio id="vPrev" controls hidden></audio>
+      </div>
+      <div class="two">
+        <label>Nome da voz <input id="vName" required placeholder="ex.: Voz da Ana"></label>
+        <label>Gênero
+          <select id="vGender"><option value="feminino">Feminina</option><option value="masculino">Masculina</option><option value="">Não informar</option></select>
+        </label>
+      </div>
+      <label>Dona ou dono da voz <input id="vHolder" required placeholder="nome completo da pessoa"></label>
+      <div class="two">
+        <label>Quem declara <input id="vBy" placeholder="seu nome"></label>
+        <label>Termo assinado (opcional) <input type="file" id="vProof" accept=".pdf,image/*"></label>
+      </div>
+      <label>Como a pessoa autorizou <input id="vNote" placeholder="ex.: autorização por escrito no WhatsApp em 10/12/2026"></label>
+      <label class="check"><input type="checkbox" id="vOk" required> Confirmo que a pessoa autorizou o uso da voz dela em anúncios</label>
+      <div class="actions"><button class="primary" type="submit">Salvar voz</button><span class="msg" id="voiceMsg"></span></div>
+      <details class="more">
+        <summary>Adicionar voz pronta (Kokoro)</summary>
+        <div class="two">
+          <label>Nome <input id="kName" placeholder="ex.: Dora"></label>
+          <label>Código da voz <input id="kId" placeholder="ex.: pf_dora"></label>
+        </div>
+        <button type="button" class="ghost" id="kAdd">Adicionar voz pronta</button>
+      </details>
+    </form>
+  </div>
+</section>
+
+<!-- GALERIA -->
+<section class="view" id="v-galeria" hidden>
+  <div class="secth">
+    <h1>Galeria</h1>
+    <div class="row">
+      <label class="inl">Projeto <select id="galSel"></select></label>
+      <div class="seg sm" id="galFilter">
+        <button type="button" data-v="all">Todos</button>
+        <button type="button" data-v="legenda">Com legenda</button>
+        <button type="button" data-v="oferta">Com oferta</button>
+      </div>
+    </div>
+  </div>
+  <div class="gallery" id="gallery"></div>
+</section>
+
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <h2 id="mTitle"></h2>
+    <div id="mBody"></div>
+    <div class="actions"><button type="button" class="ghost" id="mCancel">Cancelar</button><button type="button" class="primary" id="mOk">Confirmar</button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
