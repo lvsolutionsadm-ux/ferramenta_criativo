@@ -54,12 +54,13 @@ def analyze_video(video: Path, duration: float, product_name: str, llm: LLM | No
             f"Quadros de um vídeo de {duration:.1f}s do produto '{product_name}', em ordem, com o tempo de cada um.")}]
         for t, p in frames:
             content += image_block(p, f"t={t:.1f}s")
-    content.append({"type": "text", "text": (
-        "Divida o vídeo em cenas contínuas (cada cena = uma ação), cobrindo do início ao fim, com tempos em "
-        "segundos coerentes com os quadros. Descreva só o que se vê; não suponha funcionalidades. "
-        "Aponte se aparecem produtos ou marcas diferentes, texto queimado na imagem ou pessoas falando para a câmera.")})
-    system = PRINCIPIOS + "\nTarefa: analisar visualmente um vídeo de produto para edição de um criativo."
-    result = llm.structured(system, content, VideoAnalysis, effort="medium")
+        content.append({"type": "text", "text": (
+            "Divida o vídeo em cenas contínuas (cada cena = uma ação), cobrindo do início ao fim, com tempos em "
+            "segundos coerentes com os quadros. Descreva só o que se vê; não suponha funcionalidades. "
+            "Aponte se aparecem produtos ou marcas diferentes, texto queimado na imagem ou pessoas falando para a câmera.")})
+        system = PRINCIPIOS + "\nTarefa: analisar visualmente um vídeo de produto para edição de um criativo."
+        # os quadros são lidos durante a chamada, então ela precisa acontecer antes de apagar a pasta
+        result = llm.structured(system, content, VideoAnalysis, effort="medium")
     result.cenas = _clean(result.cenas, duration)
     return result
 

@@ -51,14 +51,17 @@ class FakeLLM:
                 {"texto": hook, "papel": "hook", "video": "V1", "cena": 0, "selo": "⏰ Sem tempo?", "elemento": None, "destaque": "", "fatos": []},
                 {"texto": "Ela dobra e fica fininha.", "papel": "demo", "video": "V1", "cena": 1, "selo": "",
                  "elemento": {"kind": "check", "text": "dobrável"}, "destaque": "dobra", "fatos": [0]},
-                {"texto": cta, "papel": "cta", "video": "V1", "cena": 2, "selo": "⚡ Condição exclusiva",
+                {"texto": cta, "papel": "cta", "video": "V1", "cena": 2, "selo": "👇 Confira",
                  "elemento": {"kind": "button", "text": "Saiba mais"}, "destaque": "", "fatos": []}])
         raise AssertionError(schema)
 
 
 @pytest.fixture()
-def client(env):
+def client(env, monkeypatch):
     from criativo.api.app import app
+    from criativo.intel import copywriter
+
+    monkeypatch.setattr(copywriter, "MIN_WORDS", 0)  # o roteiro falso é curto de propósito
 
     fake = FakeLLM()
     set_llm(fake)

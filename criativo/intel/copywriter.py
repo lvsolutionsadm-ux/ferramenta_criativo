@@ -85,6 +85,14 @@ class CopyError(Exception):
         self.issues = issues or []
 
 
+def _has_condition(offer) -> bool:
+    """Há alguma condição real cadastrada (preço visível, desconto, frete grátis ou condição escrita)?"""
+    if offer is None:
+        return False
+    return bool(getattr(offer, "show_price", False) or getattr(offer, "discount_pct", None)
+                or getattr(offer, "free_shipping", False) or (getattr(offer, "conditions", "") or "").strip())
+
+
 def _prompt(product: Product, offer, analysis: dict, videos: list[VideoContext], brief: Brief,
             issues: list[Issue] | None) -> str:
     parts = [describe_product(product, offer)]
@@ -120,7 +128,17 @@ def _prompt(product: Product, offer, analysis: dict, videos: list[VideoContext],
         "Escreva o roteiro. Use um único vídeo, a não ser que ele não tenha material suficiente. "
         "As falas seguem a ordem das cenas (números de cena crescentes) e cada fala descreve o que a sua cena mostra. "
         "Prefira cenas com qualidade alta, sem texto na tela e onde o produto aparece. "
-        "Cada fala precisa caber na sua cena (cerca de 2,5 palavras por segundo).")
+        "Cada fala precisa caber na sua cena (cerca de 2,5 palavras por segundo). "
+        "Nunca volte para uma cena anterior: o número da cena só cresce (pode repetir a mesma cena em falas seguidas). "
+        "Cenas marcadas 'pessoa falando' ficam só no gancho ou no CTA. "
+        "O selo também precisa combinar com o que a imagem mostra naquele momento "
+        "(ex.: selo de painel só quando o painel aparece). "
+        f"O roteiro inteiro precisa ter pelo menos {MIN_WORDS} palavras (18 a 25 s de narração). "
+        "Só fale de funções que estão nos fatos cadastrados, mesmo que o vídeo pareça mostrar outra coisa "
+        "(ex.: um controle na mão não autoriza falar de controle remoto). "
+        + ("" if _has_condition(offer) else
+           "Não há condição de oferta cadastrada: no CTA não use 'condição exclusiva', 'garanta já' nem nada "
+           "que sugira promoção; convide a pessoa a conhecer ou ver mais."))
     return "\n\n".join(parts)
 
 
@@ -148,8 +166,53 @@ def draft_to_script(draft: Draft, videos: list[VideoContext], mode: str, brief: 
     return Script(angle=draft.angulo, mode=mode, title=title, badge=badge, lines=lines)
 
 
+# ~2,4 palavras por segundo na voz padrão: 42 palavras dão cerca de 18 s, o mínimo do padrão de edição.
+MIN_WORDS = 42
+
+
+def structure_issues(draft: Draft, videos: list[VideoContext], has_offer_condition: bool,
+                     min_words: int | None = None) -> list[Issue]:
+    """Regras do padrão de edição que a conformidade não vê: ordem das cenas e cenas impróprias."""
+    by_label = {v.label: v.asset for v in videos}
+    issues: list[Issue] = []
+    last: dict[str, int] = {}
+    for k, f in enumerate(draft.falas):
+        where = f"line {k + 1}"
+        label = f.video.strip().upper()
+        asset = by_label.get(label)
+        scenes = (asset.scenes or []) if asset is not None else []
+        if not 0 <= f.cena < len(scenes):
+            issues.append(Issue("error", where, f"cena {f.cena} não existe em {label}"))
+            continue
+        if f.cena < last.get(label, -1):
+            issues.append(Issue("error", where, (
+                f"cena {f.cena} vem antes da cena {last[label]} usada na fala anterior: as falas precisam seguir "
+                "a ordem das cenas do vídeo (números de cena crescentes)")))
+        last[label] = max(last.get(label, -1), f.cena)
+        tags = scenes[f.cena].get("tags", [])
+        if "texto_na_tela" in tags:
+            issues.append(Issue("error", where, f"cena {f.cena} tem texto queimado na imagem; use outra cena"))
+        if "fala" in tags and f.papel not in {"hook", "cta", "offer"}:
+            issues.append(Issue("error", where, (
+                f"cena {f.cena} mostra uma pessoa falando para a câmera; só serve para gancho ou CTA, "
+                "nunca para demonstrar algo")))
+        if not has_offer_condition and "condi" in f.selo.lower():
+            issues.append(Issue("error", where, (
+                "não há condição de oferta cadastrada; não use selo de 'condição exclusiva' ou parecido")))
+    min_words = MIN_WORDS if min_words is None else min_words
+    words = sum(len(f.texto.split()) for f in draft.falas)
+    if words < min_words:
+        issues.append(Issue("error", "script", (
+            f"o roteiro tem {words} palavras e fica com menos de 18 s de narração; escreva pelo menos "
+            f"{min_words} palavras no total (6 a 9 falas), sem enrolação")))
+    for k, f in enumerate(draft.falas):
+        if len([w for w in f.selo.split() if any(ch.isalnum() for ch in w)]) > 3:
+            issues.append(Issue("error", f"line {k + 1}", f"selo '{f.selo}' tem mais de 3 palavras"))
+    return issues
+
+
 def write_script(product: Product, offer, analysis: dict, videos: list[VideoContext], brief: Brief,
-                 llm: LLM | None = None, max_attempts: int = 2) -> tuple[Script, Draft, list[Issue]]:
+                 llm: LLM | None = None, max_attempts: int = 3) -> tuple[Script, Draft, list[Issue]]:
     if not videos:
         raise CopyError("nenhum vídeo autorizado e analisado para este produto")
     llm = llm or get_llm()
@@ -159,7 +222,7 @@ def write_script(product: Product, offer, analysis: dict, videos: list[VideoCont
         draft = llm.structured(system, [{"type": "text", "text": _prompt(product, offer, analysis, videos, brief, issues)}],
                                Draft, effort="high")
         script = draft_to_script(draft, videos, brief.mode, brief)
-        issues = check_script(script, product, offer)
+        issues = check_script(script, product, offer) + structure_issues(draft, videos, _has_condition(offer))
         if not has_errors(issues):
             return script, draft, issues
     raise CopyError("a copy não passou na verificação de conformidade", issues)
