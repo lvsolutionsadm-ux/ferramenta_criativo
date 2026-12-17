@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import time
 from pathlib import Path
 from typing import Protocol, TypeVar
 
@@ -25,6 +26,10 @@ T = TypeVar("T", bound=BaseModel)
 DEFAULT_MODELS = {"gemini": "gemini-3.8-flash", "ollama": "qwen3-vl:8b", "claude": "claude-opus-5-5"}
 # Nível de raciocínio pedido por tarefa, traduzido para cada provedor.
 EFFORT_THINKING = {"low": 1024, "medium": 4096, "high": 8192}
+# Esperas (s) entre novas tentativas quando o Gemini está sobrecarregado (503).
+GEMINI_RETRY_WAITS = [5, 20]
+# Modelos reserva quando o principal está sobrecarregado (o flash-lite costuma responder mesmo em pico).
+GEMINI_FALLBACKS = "gemini-3.5-flash-lite,gemini-3.7-flash,gemini-3.1-flash-lite"
 
 
 class LLMError(RuntimeError):
@@ -48,15 +53,29 @@ def _model(provider: str) -> str:
 
 
 class GeminiLLM:
-    def __init__(self, model: str | None = None):
+    """Gemini com novas tentativas e modelos reserva.
+
+    No plano gratuito o modelo principal às vezes fica sobrecarregado (503) ou demora minutos para
+    responder. Cada chamada tem um tempo limite; se o principal falhar, tenta os modelos reserva
+    (CRIATIVO_LLM_FALLBACKS, separados por vírgula; vazio desliga).
+    """
+
+    def __init__(self, model: str | None = None, fallbacks: list[str] | None = None):
         from google import genai
+        from google.genai import types
 
         if not (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")):
             raise LLMError("defina GEMINI_API_KEY (chave gratuita em aistudio.google.com)")
         self.model = model or _model("gemini")
-        self.client = genai.Client()
+        if fallbacks is None:
+            env = os.environ.get("CRIATIVO_LLM_FALLBACKS", GEMINI_FALLBACKS)
+            fallbacks = [m.strip() for m in env.split(",") if m.strip()]
+        self.models = [self.model] + [m for m in fallbacks if m != self.model]
+        timeout_s = float(os.environ.get("CRIATIVO_LLM_TIMEOUT", "240"))
+        self.client = genai.Client(http_options=types.HttpOptions(timeout=int(timeout_s * 1000)))
 
     def structured(self, system: str, content: list[dict], schema: type[T], effort: str = "high") -> T:
+        import httpx
         from google.genai import errors, types
 
         parts = []
@@ -71,20 +90,37 @@ class GeminiLLM:
             response_schema=schema,
             thinking_config=types.ThinkingConfig(thinking_budget=EFFORT_THINKING.get(effort, 4096)),
         )
-        try:
-            resp = self.client.models.generate_content(model=self.model, contents=parts, config=config)
-        except errors.ClientError as e:
-            if getattr(e, "code", None) == 429:
-                raise LLMError("limite gratuito do Gemini atingido; tente de novo mais tarde") from e
-            raise LLMError(f"erro do Gemini: {e}") from e
-        except errors.ServerError as e:
-            raise LLMError(f"Gemini indisponível: {e}") from e
-        if isinstance(resp.parsed, schema):
-            return resp.parsed
-        try:
-            return schema.model_validate_json(resp.text or "")
-        except ValidationError as e:
-            raise LLMError("resposta do Gemini fora do formato esperado") from e
+        last: Exception | None = None
+        for model in self.models:
+            for wait in GEMINI_RETRY_WAITS + [None]:
+                try:
+                    resp = self.client.models.generate_content(model=model, contents=parts, config=config)
+                except errors.ClientError as e:
+                    if getattr(e, "code", None) == 429:
+                        last = e
+                        break  # cota deste modelo esgotada: tenta o próximo
+                    raise LLMError(f"erro do Gemini: {e}") from e
+                except httpx.TransportError as e:
+                    last = e
+                    break  # passou do tempo limite ou caiu: não insiste no mesmo modelo
+                except errors.ServerError as e:
+                    last = e
+                    if wait is None:
+                        break
+                    time.sleep(wait)
+                    continue
+                if isinstance(resp.parsed, schema):
+                    return resp.parsed
+                try:
+                    return schema.model_validate_json(resp.text or "")
+                except ValidationError as e:
+                    last = e
+                    break
+        if isinstance(last, errors.ClientError):
+            raise LLMError("limite gratuito do Gemini atingido; tente de novo mais tarde") from last
+        if isinstance(last, ValidationError):
+            raise LLMError("resposta do Gemini fora do formato esperado") from last
+        raise LLMError(f"Gemini indisponível ou lento demais agora: {last}") from last
 
 
 class OllamaLLM:

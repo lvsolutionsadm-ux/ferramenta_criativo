@@ -222,6 +222,11 @@ def render_overlays(
         font = _font(font_path, style.badge_font_size)
         img = _pill(_wrap(badge, font, max_w, _PROBE)[:1], font, style.badge_fg, style.badge_bg, style)
         overlays.append(Overlay(save(img, "badge.png"), (W - img.width) // 2, y, 0.0, duration))
+        y += img.height
+    # o selo de contexto fica abaixo do título e do selo de oferta, nunca por cima deles
+    tag_top = int(style.height * style.tag_y)
+    if title or badge:
+        tag_top = max(tag_top, y + style.pad_y)
 
     lines = line_timings or []
     # selos de contexto por seção: cada selo vale da sua fala até a próxima fala com selo
@@ -234,7 +239,7 @@ def render_overlays(
             icon, label = _split_icon(text)
             img = _pill([label.upper()], font, style.accent_fg, style.accent, style, icon=icon)
             overlays.append(Overlay(save(img, f"tag{k:02d}.png"), (W - img.width) // 2,
-                                    int(style.height * style.tag_y), start, end, style.pop_in))
+                                    tag_top, start, end, style.pop_in))
 
     # elementos de apoio: aparecem junto com a fala e somem quando ela termina
     if callouts and lines:
