@@ -47,7 +47,7 @@ class FakeLLM:
             hook = "Sem tempo pra academia?" if "Ângulo deste criativo: falta de tempo" in text else "Mora em apartamento pequeno?"
             # o primeiro rascunho inventa escassez, para testar a correção automática
             cta = "Garanta antes que o estoque acabe." if self.drafts == 1 else "Confira clicando em Saiba Mais."
-            return Draft(angulo="x", tipo_gancho="problema_solucao", estrategia="y", falas=[
+            return Draft(titulo="Treine sem sair de casa", angulo="x", tipo_gancho="problema_solucao", estrategia="y", falas=[
                 {"texto": hook, "papel": "hook", "video": "V1", "cena": 0, "selo": "⏰ Sem tempo?", "elemento": None, "destaque": "", "fatos": []},
                 {"texto": "Ela dobra e fica fininha.", "papel": "demo", "video": "V1", "cena": 1, "selo": "",
                  "elemento": {"kind": "check", "text": "dobrável"}, "destaque": "dobra", "fatos": [0]},
@@ -70,14 +70,15 @@ def client(env):
 
 def test_gera_criativos_diferentes_a_partir_das_cenas(client, sample_video):
     prod = client.post("/products", json={"name": "Esteira", "facts": [{"text": "Dobrável"}]}).json()
-    client.put(f"/products/{prod['id']}/offer", json={"show_price": False})
+    client.put(f"/products/{prod['id']}/offer",
+               json={"show_price": True, "promo_price": 89.9, "original_price": 129.9, "discount_pct": 30})
     with open(sample_video, "rb") as f:
         asset = client.post("/assets/upload", files={"file": ("e.mp4", f, "video/mp4")},
                             data={"origin": "user_upload", "product_id": prod["id"], "authorized_by": "Leo"}).json()
     voice = client.post("/voices", data={"name": "T", "provider": "espeak-test"}).json()
     proj = client.post("/projects", json={"product_id": prod["id"], "name": "P", "settings": {"voice_id": voice["id"]}}).json()
 
-    job = client.post(f"/projects/{proj['id']}/generate", json={"count": 2, "mode": "moderado"}).json()
+    job = client.post(f"/projects/{proj['id']}/generate", json={"layouts": ["legenda", "oferta"], "mode": "moderado"}).json()
     assert job["status"] == "succeeded", job["error"]
     ids = job["result"]["creative_ids"]
     assert len(ids) == 2
@@ -88,6 +89,10 @@ def test_gera_criativos_diferentes_a_partir_das_cenas(client, sample_video):
         assert "estoque" not in " ".join(l["text"] for l in c["script"]["lines"])  # escassez corrigida
         assert c["script"]["lines"][1]["source_in"] == 6     # fala ligada à cena de dobrar
         assert c["video_url"]                                 # vídeo produzido
+    assert creatives[0]["settings"]["layout"] == "legenda" and creatives[0]["script"]["badge"] == ""
+    assert creatives[0]["script"]["title"] == "Treine sem sair de casa"
+    assert creatives[1]["settings"]["layout"] == "oferta" and creatives[1]["script"]["badge"] == "30% de desconto"
+    assert all(l["tag"] == "" for c in creatives for l in c["script"]["lines"])
     # a análise do produto e do vídeo foi salva e reaproveitada
     assert sum(1 for n, _ in client.fake.calls if n == "VideoAnalysis") == 1
     assert client.get(f"/products/{prod['id']}").json()["analysis"]["o_que_e"] == "esteira dobrável"

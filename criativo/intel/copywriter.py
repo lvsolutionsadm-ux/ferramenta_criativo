@@ -34,6 +34,7 @@ class DraftLine(BaseModel):
 
 
 class Draft(BaseModel):
+    titulo: str = Field(description="título curto para o topo (até 32 caracteres), ou vazio se não for pedido")
     angulo: str
     tipo_gancho: str = Field(description="curiosidade, problema_solucao, beneficio, oferta ou demonstracao")
     estrategia: str = Field(description="em uma frase, por que este roteiro vende")
@@ -74,6 +75,8 @@ class Brief:
     preferences: list[str] = field(default_factory=list)
     instruction: str = ""
     base_script: dict | None = None  # versão anterior, quando é uma alteração
+    layout: str | None = None        # "legenda", "oferta" ou None (selos + legenda)
+    offer_text: str = ""             # texto de oferta que vai na tela (formato "oferta")
 
 
 class CopyError(Exception):
@@ -99,6 +102,15 @@ def _prompt(product: Product, offer, analysis: dict, videos: list[VideoContext],
         parts.append("Preferências do administrador (siga):\n- " + "\n- ".join(brief.preferences))
     if brief.base_script:
         parts.append("Versão anterior do roteiro (mantenha o que não foi pedido para mudar):\n" + str(brief.base_script))
+    if brief.layout == "legenda":
+        parts.append("Formato: título fixo no topo + legenda. Escreva um título curto e chamativo (até 32 caracteres) "
+                     "ligado ao ângulo. Não use selos de contexto (deixe 'selo' vazio).")
+    elif brief.layout == "oferta":
+        parts.append(f"Formato: título fixo no topo + texto de oferta '{brief.offer_text}' logo abaixo, SEM legenda. "
+                     "Escreva um título curto (até 32 caracteres). A narração deve citar essa oferta no CTA, com as mesmas "
+                     "palavras/valores, sem inventar nada além disso. Não use selos (deixe 'selo' vazio).")
+    else:
+        parts.append("Formato: selos de contexto no topo + legenda. Deixe 'titulo' vazio.")
     if brief.instruction:
         parts.append(f"Pedido do usuário: {brief.instruction}")
     if issues:
@@ -112,7 +124,7 @@ def _prompt(product: Product, offer, analysis: dict, videos: list[VideoContext],
     return "\n\n".join(parts)
 
 
-def draft_to_script(draft: Draft, videos: list[VideoContext], mode: str) -> Script:
+def draft_to_script(draft: Draft, videos: list[VideoContext], mode: str, brief: Brief | None = None) -> Script:
     by_label = {v.label: v.asset for v in videos}
     lines = []
     for f in draft.falas:
@@ -127,7 +139,13 @@ def draft_to_script(draft: Draft, videos: list[VideoContext], mode: str) -> Scri
             line.update(asset_id=asset.id, source_in=float(sc["start"]), source_out=float(sc["end"]),
                         scene_hint=sc.get("description", "")[:120])
         lines.append(line)
-    return Script(angle=draft.angulo, mode=mode, title="", lines=lines)
+    layout = brief.layout if brief else None
+    title = draft.titulo.strip() if layout in ("legenda", "oferta") else ""
+    badge = brief.offer_text if (brief and layout == "oferta") else ""
+    if layout in ("legenda", "oferta"):
+        for line in lines:
+            line["tag"] = ""
+    return Script(angle=draft.angulo, mode=mode, title=title, badge=badge, lines=lines)
 
 
 def write_script(product: Product, offer, analysis: dict, videos: list[VideoContext], brief: Brief,
@@ -140,7 +158,7 @@ def write_script(product: Product, offer, analysis: dict, videos: list[VideoCont
     for _ in range(max_attempts):
         draft = llm.structured(system, [{"type": "text", "text": _prompt(product, offer, analysis, videos, brief, issues)}],
                                Draft, effort="high")
-        script = draft_to_script(draft, videos, brief.mode)
+        script = draft_to_script(draft, videos, brief.mode, brief)
         issues = check_script(script, product, offer)
         if not has_errors(issues):
             return script, draft, issues

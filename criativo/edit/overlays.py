@@ -201,6 +201,7 @@ def render_overlays(
     line_timings: list[LineTiming] | None = None,
     tags: list[str] | None = None,
     callouts: list | None = None,
+    show_captions: bool = True,
 ) -> list[Overlay]:
     out_dir.mkdir(parents=True, exist_ok=True)
     overlays: list[Overlay] = []
@@ -265,7 +266,7 @@ def render_overlays(
 
     cfont = _font(font_path, style.caption_font_size)
     cy0 = int(style.height * style.caption_y)
-    for i, ch in enumerate(chunks):
+    for i, ch in enumerate(chunks if show_captions else []):
         if style.caption_style == "karaoke":
             words = [w.text for w in ch.words]
             for j, wt in enumerate(ch.words):

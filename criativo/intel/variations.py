@@ -40,16 +40,27 @@ def plan_strategies(product, offer, analysis: dict, videos: list[VideoContext], 
 
 
 def generate_variations(product, offer, analysis: dict, videos: list[VideoContext], n: int, mode: str,
-                        preferences: list[str] | None = None, evidence: str = "", llm: LLM | None = None):
+                        preferences: list[str] | None = None, evidence: str = "", llm: LLM | None = None,
+                        layouts: list[str | None] | None = None):
+    from ..offers import offer_headlines
+
     llm = llm or get_llm()
+    layouts = layouts or [None] * n
+    heads = offer_headlines(offer)
+    if "oferta" in layouts and not heads:
+        raise ValueError("o formato 'oferta' precisa de uma oferta cadastrada (preço visível, desconto ou frete grátis)")
     strategies = plan_strategies(product, offer, analysis, videos, n, preferences, evidence, llm)
-    results, used_hooks = [], []
-    for st in strategies:
+    results, used_hooks, k_offer = [], [], 0
+    for st, layout in zip(strategies, layouts):
         preferred = [v for v in videos if v.label == st.video.strip().upper()] or videos
         ordered = preferred + [v for v in videos if v not in preferred]
+        offer_text = ""
+        if layout == "oferta":
+            offer_text = heads[k_offer % len(heads)]  # varia o texto de oferta entre os vídeos
+            k_offer += 1
         brief = Brief(mode=mode, angle=st.angulo, hook_idea=st.ideia_de_gancho, avoid_hooks=list(used_hooks),
-                      preferences=preferences or [])
+                      preferences=preferences or [], layout=layout, offer_text=offer_text)
         script, draft, issues = write_script(product, offer, analysis, ordered, brief, llm)
         used_hooks.append(script.lines[0].text)
-        results.append((st, script, issues))
+        results.append((st, script, issues, layout))
     return results

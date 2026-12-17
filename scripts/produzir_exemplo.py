@@ -42,6 +42,12 @@ def main() -> None:
     ap.add_argument("--voice", default="pf_dora")
     ap.add_argument("--edit-style", default="natural", choices=["natural", "dinamico"])
     ap.add_argument("--out", default="exemplo.mp4")
+    ap.add_argument("--layout", choices=["legenda", "oferta"], help="formato: título + legenda, ou título + oferta")
+    ap.add_argument("--title", default="", help="título do topo (formatos legenda/oferta)")
+    ap.add_argument("--promo-price", type=float)
+    ap.add_argument("--original-price", type=float)
+    ap.add_argument("--discount", type=float)
+    ap.add_argument("--offer-text", help="texto de oferta (precisa bater com a oferta cadastrada)")
     ap.add_argument("--script", help="roteiro em JSON (\"$0\", \"$1\"... = vídeos na ordem de --video)")
     a = ap.parse_args()
 
@@ -52,20 +58,29 @@ def main() -> None:
             {"text": "Painel digital com tempo, velocidade, distância e calorias", "source": "ficha do fornecedor"},
         ])
         db.add(p); db.flush()
-        db.add(Offer(product_id=p.id, show_price=False))
+        has_price = a.promo_price is not None or a.original_price is not None
+        db.add(Offer(product_id=p.id, show_price=has_price, promo_price=a.promo_price,
+                     original_price=a.original_price, discount_pct=a.discount))
         ids = []
         for v in a.video:
             ids.append(library.import_file(db, Path(v), Path(v).name, AssetOrigin.USER_UPLOAD, product_id=p.id,
                                            authorized_by=a.authorized_by).id)
         script = json.loads(Path(a.script).read_text()) if a.script else SCRIPT
         script.pop("_nota", None)
+        if a.layout:
+            script["title"] = a.title or script.get("title", "")
+            for line in script["lines"]:
+                line["tag"] = ""
+            if a.layout == "oferta":
+                script["badge"] = a.offer_text or ""
         for line in script["lines"]:
             ref = line.get("asset_id")
             if isinstance(ref, str) and ref.startswith("$"):
                 line["asset_id"] = ids[int(ref[1:])]
         voice = Voice(name=a.voice, provider=a.provider, provider_voice_id=a.voice)
         db.add(voice); db.flush()
-        proj = Project(product_id=p.id, name="Exemplo", settings={"voice_id": voice.id, "edit_style": a.edit_style})
+        proj = Project(product_id=p.id, name="Exemplo", settings={"voice_id": voice.id, "edit_style": a.edit_style,
+                                                                 **({"layout": a.layout} if a.layout else {})})
         db.add(proj); db.flush()
         c = Creative(project_id=proj.id, script=script, angle=script.get("angle", ""))
         db.add(c); db.flush()

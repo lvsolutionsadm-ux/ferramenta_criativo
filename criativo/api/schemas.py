@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -70,3 +71,7 @@ class GenerateIn(BaseModel):
     count: int = Field(3, ge=1, le=10)
     mode: str | None = None          # white | moderado | agressivo (padrão: o do projeto)
     produce: bool = True             # já renderiza os vídeos depois de escrever os roteiros
+    # Formato de cada vídeo do lote (substitui count): "legenda" = título + legenda,
+    # "oferta" = título + preço/oferta sem legenda, null = selos + legenda.
+    # Ex.: ["legenda", "legenda", "oferta", "oferta"]
+    layouts: list[Literal["legenda", "oferta"] | None] | None = Field(None, max_length=10)

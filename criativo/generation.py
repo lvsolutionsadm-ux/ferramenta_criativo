@@ -56,7 +56,8 @@ def run_generation(job_id: str) -> None:
             q = q.where(Asset.id.in_(ids)) if ids else q.where(Asset.product_id == product.id)
             assets = list(db.scalars(q.order_by(Asset.created_at)))
             project_id = project.id
-        n = max(1, min(int(params.get("count", 3)), 10))
+        layouts = params.get("layouts") or None
+        n = len(layouts) if layouts else max(1, min(int(params.get("count", 3)), 10))
         mode = params.get("mode") or settings.get("copy_mode", "white")
         if not assets:
             raise RuntimeError("nenhum vídeo autorizado para este produto")
@@ -85,16 +86,16 @@ def run_generation(job_id: str) -> None:
         videos = [VideoContext(f"V{k + 1}", a) for k, a in enumerate(assets)]
         rep.progress(f"criando {n} estratégias e roteiros", 0.55)
         results = generate_variations(product, offer, product.analysis, videos, n, mode,
-                                      preferences=settings.get("preferences", []))
+                                      preferences=settings.get("preferences", []), layouts=layouts)
         created = []
         with session_scope() as db:
             project = db.get(Project, project_id)
             slot = max((c.slot for c in project.creatives), default=0)
-            for st, script, issues in results:
+            for st, script, issues, layout in results:
                 slot += 1
                 c = Creative(project_id=project_id, slot=slot, version=1, angle=st.angulo,
                              script=script.model_dump(mode="json"),
-                             settings={"mode": mode, "strategy": st.model_dump(),
+                             settings={"mode": mode, "strategy": st.model_dump(), "layout": layout,
                                        "warnings": [i.as_dict() for i in issues]})
                 db.add(c)
                 db.flush()

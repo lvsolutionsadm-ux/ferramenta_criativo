@@ -21,7 +21,7 @@ class Style:
     accent: tuple = (124, 58, 237, 255)      # roxo das referências
     accent_fg: tuple = (255, 255, 255, 255)
 
-    title_font_size: int = 54
+    title_font_size: int = 58
     title_bg: tuple = (17, 17, 17, 225)
     title_fg: tuple = (255, 255, 255, 255)
     title_y: float = 0.085
@@ -30,8 +30,8 @@ class Style:
     tag_font_size: int = 62
     tag_y: float = 0.15
 
-    badge_font_size: int = 42
-    badge_bg: tuple = (240, 90, 40, 255)
+    badge_font_size: int = 54
+    badge_bg: tuple = (240, 90, 40, 255)        # laranja de oferta
     badge_fg: tuple = (255, 255, 255, 255)
 
     caption_style: str = "karaoke"           # karaoke | pill
