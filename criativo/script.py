@@ -21,6 +21,17 @@ class LineRole(str, Enum):
     CTA = "cta"
 
 
+class Callout(BaseModel):
+    """Elemento de apoio pequeno que aponta um benefício no momento em que ele aparece.
+
+    kind: "check" (✅ benefício), "clock" (⏰ horário/tempo), "label" (rótulo simples),
+          "button" (botão "Saiba mais" com toque, usado no CTA).
+    """
+    kind: str = "label"
+    text: str
+    y: float | None = None  # posição vertical (fração da altura); padrão depende do tipo
+
+
 class ScriptLine(BaseModel):
     text: str
     role: LineRole = LineRole.DEVELOPMENT
@@ -32,6 +43,9 @@ class ScriptLine(BaseModel):
     asset_id: str | None = None
     source_in: float | None = None
     source_out: float | None = None
+    # Selo de contexto no topo (ex.: "⏰ SEM TEMPO?"). Fica na tela até a próxima fala com selo.
+    tag: str = ""
+    callout: Callout | None = None
     # Índices dos fatos do produto que sustentam a frase.
     fact_refs: list[int] = Field(default_factory=list)
 

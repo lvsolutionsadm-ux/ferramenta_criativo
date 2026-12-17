@@ -1,7 +1,11 @@
-"""Estilo visual padrão: limpo, legível e discreto.
+"""Estilo visual padrão, baseado nos criativos de referência que vendem.
 
-Uma fonte, no máximo duas cores de destaque, sem animações. O título fica no topo,
-as legendas no terço inferior e nada cobre o centro da tela, onde o produto aparece.
+- Selo de contexto no topo (ex.: "⏰ SEM TEMPO?", "CONDIÇÃO EXCLUSIVA"), troca por seção do vídeo.
+- Legenda curta (2 a 3 palavras) no terço inferior, acompanhando a fala.
+  Estilo "karaoke": texto branco com contorno e a palavra falada destacada num bloco colorido.
+  Estilo "pill": caixa branca com texto escuro e uma palavra sublinhada.
+- Um elemento de apoio por vez (✅ benefício, ⏰ horário, rótulo, botão "Saiba mais" no CTA).
+- Sem transições, zooms ou efeitos: só um surgimento rápido dos elementos.
 """
 from __future__ import annotations
 
@@ -14,30 +18,40 @@ class Style:
     height: int = 1920
     fps: int = 30
 
+    accent: tuple = (124, 58, 237, 255)      # roxo das referências
+    accent_fg: tuple = (255, 255, 255, 255)
+
     title_font_size: int = 54
     title_bg: tuple = (17, 17, 17, 225)
     title_fg: tuple = (255, 255, 255, 255)
-    title_y: float = 0.085            # fração da altura (topo do bloco)
+    title_y: float = 0.085
     title_max_width: float = 0.80
+
+    tag_font_size: int = 62
+    tag_y: float = 0.15
 
     badge_font_size: int = 42
     badge_bg: tuple = (240, 90, 40, 255)
     badge_fg: tuple = (255, 255, 255, 255)
 
-    caption_font_size: int = 58
+    caption_style: str = "karaoke"           # karaoke | pill
+    caption_font_size: int = 72
     caption_bg: tuple = (255, 255, 255, 240)
     caption_fg: tuple = (20, 20, 20, 255)
-    caption_accent: tuple = (230, 40, 70, 255)   # sublinhado da palavra destacada
-    caption_y: float = 0.70           # centro vertical da legenda
-    caption_max_chars: int = 22
-    caption_max_words: int = 4
+    caption_accent: tuple = (224, 69, 123, 255)  # sublinhado no estilo pill
+    caption_y: float = 0.72
+    caption_max_chars: int = 18
+    caption_max_words: int = 3
+
+    callout_font_size: int = 52
+    callout_y: float = 0.30
+    button_y: float = 0.60
 
     pad_x: int = 30
     pad_y: int = 16
     radius: int = 26
+    pop_in: float = 0.12                     # surgimento rápido dos selos e elementos
 
-    # O áudio original dos vídeos é sempre descartado: ele pode ter a voz de outra pessoa
-    # ou música de terceiros. A trilha final tem só a narração (e música autorizada, se houver).
     music_volume: float = 0.08
 
 

@@ -98,7 +98,8 @@ def produce(job_id: str) -> None:
             voice_spec = VoiceSpec(voice.provider, voice.provider_voice_id, None, voice.language)
             ref_key = voice.reference_audio_key
             edit_style = cfg.get("edit_style", "natural")
-            style = Style(**{**DEFAULT_STYLE.__dict__, **({"caption_y": cfg["caption_y"]} if "caption_y" in cfg else {})})
+            style = Style(**{**DEFAULT_STYLE.__dict__,
+                             **{k: cfg[k] for k in ("caption_y", "caption_style") if k in cfg}})
             creative_id = creative.id
 
         work.mkdir(parents=True, exist_ok=True)
@@ -135,6 +136,8 @@ def produce(job_id: str) -> None:
         overlays = render_overlays(
             title=script.title, badge=script.badge, chunks=chunks, highlights=highlights,
             duration=narration.duration, style=style, font_path=settings_.font_bold, out_dir=work / "overlays",
+            line_timings=narration.lines, tags=[l.tag for l in script.lines],
+            callouts=[l.callout for l in script.lines],
         )
         srt = write_srt(chunks, work / "legendas.srt")
 

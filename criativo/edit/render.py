@@ -61,13 +61,23 @@ def render_video(
         idx += 1
     ov_first = idx
     for ov in overlays:
-        inputs += ["-i", str(ov.path)]
+        if ov.fade > 0:
+            inputs += ["-loop", "1", "-framerate", str(style.fps), "-t", f"{ov.end:.3f}", "-i", str(ov.path)]
+        else:
+            inputs += ["-i", str(ov.path)]
 
     parts = []
     last = "0:v"
     for k, ov in enumerate(overlays):
+        src = f"{ov_first + k}:v"
+        if ov.fade > 0:
+            parts.append(f"[{src}]format=rgba,fade=in:st={ov.start:.3f}:d={ov.fade:.3f}:alpha=1[o{k}]")
+            src = f"o{k}"
         tag = f"v{k}"
-        parts.append(f"[{last}][{ov_first + k}:v]overlay={ov.x}:{ov.y}:enable='between(t,{ov.start:.3f},{ov.end:.3f})'[{tag}]")
+        # imagem única: repete o quadro; imagem em loop (com surgimento): some ao terminar
+        eof = "pass" if ov.fade > 0 else "repeat"
+        parts.append(f"[{last}][{src}]overlay={ov.x}:{ov.y}:eof_action={eof}:"
+                     f"enable='between(t,{ov.start:.3f},{ov.end:.3f})'[{tag}]")
         last = tag
     vout = last if overlays else "0:v"
 

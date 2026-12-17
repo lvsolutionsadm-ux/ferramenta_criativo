@@ -1,0 +1,28 @@
+{
+  "angle": "sem tempo / treino em casa",
+  "mode": "moderado",
+  "title": "",
+  "_nota": "Estilo das referências: selo de contexto no topo, legenda curta com a palavra falada destacada, um elemento de apoio por vez e botão Saiba mais no CTA. Cada fala está presa ao trecho do vídeo que mostra o que ela diz. \"$0\" = primeiro vídeo.",
+  "lines": [
+    {"text": "Sem tempo pra ir pra academia?", "role": "hook", "tag": "⏰ Sem tempo?",
+     "asset_id": "$0", "source_in": 0.2},
+    {"text": "Com essa esteira, você treina em casa.", "role": "benefit",
+     "asset_id": "$0", "source_in": 2.0},
+    {"text": "Abaixa a barra e ela fica fininha.", "role": "demo", "tag": "🏠 Treino em casa",
+     "callout": {"kind": "check", "text": "dobrável"}, "fact_refs": [0],
+     "asset_id": "$0", "source_in": 6.6},
+    {"text": "Encosta na parede e libera o espaço.", "role": "benefit", "fact_refs": [0],
+     "asset_id": "$0", "source_in": 11.0},
+    {"text": "Levanta a barra e é só subir.", "role": "demo",
+     "asset_id": "$0", "source_in": 14.2},
+    {"text": "O painel mostra tempo, velocidade e calorias.", "role": "benefit",
+     "callout": {"kind": "label", "text": "painel digital", "y": 0.42}, "fact_refs": [1],
+     "asset_id": "$0", "source_in": 18.7},
+    {"text": "Caminhe no seu horário, sem mensalidade.", "role": "benefit",
+     "callout": {"kind": "clock", "text": "no seu horário"},
+     "asset_id": "$0", "source_in": 33.4},
+    {"text": "Confira a condição clicando em Saiba Mais.", "role": "cta", "tag": "⚡ Condição exclusiva",
+     "callout": {"kind": "button", "text": "Saiba mais"},
+     "asset_id": "$0", "source_in": 38.4}
+  ]
+}
