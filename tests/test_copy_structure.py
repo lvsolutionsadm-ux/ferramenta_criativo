@@ -11,7 +11,7 @@ SCENES = [
 
 
 def _draft(lines):
-    return Draft(angulo="a", tipo_gancho="problema_solucao", estrategia="e", falas=[
+    return Draft(titulo="", angulo="a", tipo_gancho="problema_solucao", estrategia="e", falas=[
         {"texto": t, "papel": p, "video": "V1", "cena": c, "selo": s, "destaque": "", "fatos": []}
         for t, p, c, s in lines])
 

@@ -153,31 +153,44 @@ def list_assets(product_id: str | None = None):
 @app.post("/voices")
 def create_voice(
     name: str = Form(...),
-    provider: str = Form(...),
+    provider: str = Form("kokoro"),
     provider_voice_id: str = Form(""),
     gender: str = Form(""),
     language: str = Form("pt-BR"),
-    consent_holder: str = Form(""),
     default_params: str = Form("{}"),
     reference_audio: UploadFile | None = File(None),
+    consent_holder: str = Form(""),
+    consent_declared_by: str = Form(""),
+    consent_note: str = Form(""),
     consent_proof: UploadFile | None = File(None),
 ):
-    if reference_audio is not None and not consent_holder:
-        raise HTTPException(422, "voz com áudio de referência exige o nome do titular que autorizou o uso")
-    if reference_audio is not None and consent_proof is None:
-        raise HTTPException(422, "envie o termo de consentimento do titular da voz")
+    """Cadastra uma voz. Com reference_audio (MP3/WAV), vira uma voz clonada com consentimento registrado."""
+    from ..voices import VoiceError, add_cloned_voice
+
     with tempfile.TemporaryDirectory() as tmp, session_scope() as db:
-        v = Voice(name=name, provider=provider, provider_voice_id=provider_voice_id, gender=gender,
-                  language=language, consent_holder=consent_holder, default_params=json.loads(default_params))
-        db.add(v)
-        db.flush()
-        st = get_storage()
         if reference_audio is not None:
             ref = _save_upload(reference_audio, Path(tmp))
-            v.reference_audio_key = st.put_file(ref, f"voices/{v.id}/referencia{ref.suffix}")
-            proof = _save_upload(consent_proof, Path(tmp) / "consentimento")
-            v.consent_proof_key = st.put_file(proof, f"voices/{v.id}/consentimento{proof.suffix}")
-            v.consent_at = datetime.now(timezone.utc)
+            proof = _save_upload(consent_proof, Path(tmp) / "consentimento") if consent_proof is not None else None
+            try:
+                v = add_cloned_voice(db, name=name, reference=ref, consent_holder=consent_holder,
+                                     declared_by=consent_declared_by, consent_note=consent_note, consent_proof=proof,
+                                     gender=gender, default_params=json.loads(default_params))
+            except VoiceError as e:
+                raise HTTPException(422, str(e))
+        else:
+            v = Voice(name=name, provider=provider, provider_voice_id=provider_voice_id, gender=gender,
+                      language=language, default_params=json.loads(default_params))
+            db.add(v)
+            db.flush()
+        return _row(v)
+
+
+@app.delete("/voices/{voice_id}")
+def deactivate_voice(voice_id: str):
+    """Desativa a voz (o histórico de criativos que a usaram é mantido)."""
+    with session_scope() as db:
+        v = _get(db, Voice, voice_id)
+        v.active = False
         return _row(v)
 
 

@@ -81,8 +81,13 @@ python scripts/produzir_exemplo.py --video esteira.mp4 --script scripts/exemplos
 
 1. `POST /products` com os fatos comprovados; `PUT /products/{id}/offer` com a oferta real.
 2. `POST /assets/upload` com o vídeo, a origem (`user_upload`, `supplier`, `licensed_stock`, `own_production`) e quem autoriza.
-3. `POST /voices` (com áudio de referência só junto do termo de consentimento do titular).
-4. `POST /projects` com as configurações (voz, estilo de edição, mostrar preço).
+3. `POST /voices` com `reference_audio` (MP3 ou WAV, 5 a 20 s de fala limpa) para criar uma voz clonada.
+   É obrigatório informar `consent_holder` (dona da voz) e a autorização: o termo em `consent_proof`,
+   ou `consent_declared_by` + `consent_note` (quem declara e como a pessoa autorizou). Sem isso a voz é recusada.
+   `DELETE /voices/{id}` desativa a voz; os criativos antigos continuam registrados.
+4. `POST /projects` com as configurações (estilo de edição, mostrar preço e vozes). Para usar várias vozes num lote:
+   `"voice_ids": ["id1", "id2"]` e `"voice_strategy": "alternar"` (1, 2, 1, 2...) ou `"sortear"`
+   (aleatório, sem repetir a mesma voz em vídeos seguidos). Cada criativo guarda qual voz usou.
 5. `POST /projects/{id}/creatives` com o roteiro; `POST /creatives/{id}/check` mostra problemas da copy.
 6. `POST /creatives/{id}/produce` cria a tarefa; acompanhe em `GET /jobs/{id}/events`; cancele com `POST /jobs/{id}/cancel`.
 7. `POST /creatives/{id}/versions` gera nova versão mudando só o que foi pedido.

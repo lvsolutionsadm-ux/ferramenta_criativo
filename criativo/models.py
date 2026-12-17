@@ -124,6 +124,9 @@ class Voice(Base):
     consent_holder: Mapped[str] = mapped_column(String(200), default="")
     consent_proof_key: Mapped[str | None] = mapped_column(String(500), nullable=True)
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Declaração de quem cadastrou (ex.: "autorização por escrito no WhatsApp em 10/12/2026").
+    consent_note: Mapped[str] = mapped_column(Text, default="")
+    consent_declared_by: Mapped[str] = mapped_column(String(200), default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Parâmetros padrão: {"speed": 1.0, "energy": 0.5, "emotion": "neutral", "pause_scale": 1.0}
     default_params: Mapped[dict] = mapped_column(JSON, default=dict)

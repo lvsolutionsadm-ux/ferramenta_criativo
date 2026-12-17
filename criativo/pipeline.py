@@ -98,6 +98,9 @@ def produce(job_id: str) -> None:
             voice_spec = VoiceSpec(voice.provider, voice.provider_voice_id, None, voice.language)
             ref_key = voice.reference_audio_key
             edit_style = cfg.get("edit_style", "natural")
+            # Formato do vídeo: "legenda" (título + legenda), "oferta" (título + preço, sem legenda)
+            # ou o padrão (selos de contexto + legenda).
+            layout = cfg.get("layout")
             style = Style(**{**DEFAULT_STYLE.__dict__,
                              **{k: cfg[k] for k in ("caption_y", "caption_style") if k in cfg}})
             creative_id = creative.id
@@ -136,8 +139,11 @@ def produce(job_id: str) -> None:
         overlays = render_overlays(
             title=script.title, badge=script.badge, chunks=chunks, highlights=highlights,
             duration=narration.duration, style=style, font_path=settings_.font_bold, out_dir=work / "overlays",
-            line_timings=narration.lines, tags=[l.tag for l in script.lines],
+            line_timings=narration.lines,
+            # com título no topo, os selos de contexto saem para não disputar espaço
+            tags=None if layout in ("legenda", "oferta") else [l.tag for l in script.lines],
             callouts=[l.callout for l in script.lines],
+            show_captions=layout != "oferta",
         )
         srt = write_srt(chunks, work / "legendas.srt")
 
