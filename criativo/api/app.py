@@ -6,10 +6,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 import tempfile
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -30,10 +31,21 @@ from .schemas import (AuthorizeIn, CreativeChange, CreativeIn, GenerateIn, Offer
 @asynccontextmanager
 async def _lifespan(_app):
     init_db()
+    from ..runner import recover_interrupted
+    from ..voices import seed_default_voices
+
+    recover_interrupted()
+    if os.environ.get("CRIATIVO_SEED_VOICES", "1") == "1":
+        with session_scope() as db:
+            seed_default_voices(db)
     yield
 
 
-app = FastAPI(title="Inteligência Criativa", version="0.1.0", lifespan=_lifespan)
+app = FastAPI(title="AI Creative Studio", version="0.2.0", lifespan=_lifespan)
+
+from .studio_api import router as _studio_router  # noqa: E402
+
+app.include_router(_studio_router)
 
 
 def _row(obj) -> dict:
@@ -307,7 +319,6 @@ def analyze_product_endpoint(product_id: str):
 
 @app.post("/assets/{asset_id}/analyze")
 def analyze_asset_endpoint(asset_id: str):
-    from ..config import get_settings
     from ..generation import ensure_video_analysis
     from ..intel.llm import LLMError
 
@@ -379,3 +390,22 @@ def get_file(key: str):
     if not p.exists():
         raise HTTPException(404)
     return FileResponse(p)
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "app": "criativo"}
+
+
+# ---------- Interface web (pasta web/) ----------
+
+_WEB = Path(__file__).resolve().parents[2] / "web"
+if _WEB.is_dir():
+    from fastapi.responses import RedirectResponse
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/app", StaticFiles(directory=_WEB, html=True), name="web")
+
+    @app.get("/", include_in_schema=False)
+    def _root():
+        return RedirectResponse("/app/")

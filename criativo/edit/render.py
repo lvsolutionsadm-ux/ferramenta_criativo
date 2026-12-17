@@ -37,6 +37,7 @@ def render_video(
     music: Path | None = None,
     should_cancel: Callable[[], bool] | None = None,
     on_progress: Callable[[float], None] | None = None,
+    silent_narration: bool = False,
 ) -> Path:
     work_dir.mkdir(parents=True, exist_ok=True)
     clips = []
@@ -82,9 +83,14 @@ def render_video(
     vout = last if overlays else "0:v"
 
     # Narração normalizada para o padrão de redes sociais. O som original não entra.
-    parts.append("[1:a]aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=9[nar]")
+    if silent_narration:
+        parts.append("[1:a]aformat=channel_layouts=stereo[nar]")
+    else:
+        parts.append("[1:a]aformat=channel_layouts=stereo,loudnorm=I=-14:TP=-1.5:LRA=9[nar]")
     if music is not None:
-        parts.append(f"[{music_idx}:a]aformat=channel_layouts=stereo,volume={style.music_volume}[mus]")
+        # sem narração a música é o único som: fica num volume moderado, não no fundo
+        vol = 0.35 if silent_narration else style.music_volume
+        parts.append(f"[{music_idx}:a]aformat=channel_layouts=stereo,volume={vol}[mus]")
         parts.append("[nar][mus]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95[aout]")
     else:
         parts.append("[nar]alimiter=limit=0.95[aout]")

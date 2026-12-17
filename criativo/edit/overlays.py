@@ -178,6 +178,28 @@ def _karaoke(words: list[str], active: int, font, style: Style) -> Image.Image:
     return img
 
 
+def _clean(lines: list[str], font, style: Style) -> Image.Image:
+    """Legenda limpa: texto branco com contorno fino e sombra suave, sem caixa e sem piscar."""
+    asc, desc = font.getmetrics()
+    line_h = asc + desc
+    stroke = max(3, font.size // 16)
+    widths = [_PROBE.textlength(l, font=font) for l in lines]
+    pad = stroke + 10
+    w = int(max(widths)) + 2 * pad
+    h = line_h * len(lines) + 2 * pad
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    for k, (line, lw) in enumerate(zip(lines, widths)):
+        sd.text(((w - lw) / 2 + 2, pad + k * line_h + 4), line, font=font, fill=(0, 0, 0, 190))
+    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(5)))
+    d = ImageDraw.Draw(img)
+    for k, (line, lw) in enumerate(zip(lines, widths)):
+        d.text(((w - lw) / 2, pad + k * line_h), line, font=font, fill=(255, 255, 255, 255),
+               stroke_width=stroke, stroke_fill=(0, 0, 0, 230))
+    return img
+
+
 def _cursor(size: int) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -202,6 +224,8 @@ def render_overlays(
     tags: list[str] | None = None,
     callouts: list | None = None,
     show_captions: bool = True,
+    price: str = "",
+    price_start: float | None = None,
 ) -> list[Overlay]:
     out_dir.mkdir(parents=True, exist_ok=True)
     overlays: list[Overlay] = []
@@ -271,8 +295,21 @@ def render_overlays(
 
     cfont = _font(font_path, style.caption_font_size)
     cy0 = int(style.height * style.caption_y)
+    # preço: discreto, abaixo da legenda, só a partir do argumento de compra (não o vídeo todo)
+    if price:
+        pfont = _font(font_path, style.price_font_size)
+        img = _pill([price], pfont, style.price_fg, style.price_bg, style)
+        py = int(style.height * (style.price_y if show_captions else style.caption_y))
+        start = price_start if price_start is not None else duration * 0.6
+        overlays.append(Overlay(save(img, "price.png"), (W - img.width) // 2, py - img.height // 2,
+                                max(0.0, min(start, duration - 1.0)), duration, style.pop_in))
     for i, ch in enumerate(chunks if show_captions else []):
-        if style.caption_style == "karaoke":
+        if style.caption_style == "limpa":
+            cmax = int(W * 0.86)
+            img = _clean(_wrap(ch.text, cfont, cmax, _PROBE)[:2], cfont, style)
+            overlays.append(Overlay(save(img, f"cap{i:03d}.png"), (W - img.width) // 2, cy0 - img.height // 2,
+                                    ch.start, ch.end))
+        elif style.caption_style == "karaoke":
             words = [w.text for w in ch.words]
             for j, wt in enumerate(ch.words):
                 img = _karaoke(words, j, cfont, style)

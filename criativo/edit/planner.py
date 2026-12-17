@@ -74,6 +74,75 @@ def _shots(asset: Asset) -> list[_Shot]:
     return out
 
 
+def _scene_shot(asset: Asset, idx: int, pinned: bool = False) -> _Shot | None:
+    scenes = asset.scenes or []
+    if not 0 <= idx < len(scenes):
+        return None
+    sc = scenes[idx]
+    a, b = float(sc["start"]), float(sc["end"])
+    trim = EDGE_TRIM if b - a > 2 * EDGE_TRIM + MIN_SHOT else 0.0
+    s, e = a + trim, b - trim
+    if e - s < (0.4 if pinned else MIN_SHOT):
+        return None
+    return _Shot(asset.id, s, e, (sc.get("description", "") + " " + " ".join(sc.get("tags", []))).lower())
+
+
+def sequence_timeline(assets: dict[str, Asset], sequence: list[tuple[str, int]], needed: float,
+                      avoid: set[tuple[str, int]] | None = None) -> list[_Shot]:
+    """Linha do tempo na ordem decidida pelo roteiro (cenas intercaladas de vários vídeos).
+
+    Cada cena usada aparece uma vez, na ordem da primeira fala que a usa. Logo depois dela entram as cenas
+    seguintes do mesmo vídeo (a continuação natural da ação) como folga, para que uma fala mais longa que
+    a sua cena continue no mesmo plano em vez de pular para outro assunto.
+    """
+    avoid = avoid or set()
+    order: list[tuple[str, int]] = []
+    for key in sequence:
+        if key not in order and key[0] in assets:
+            order.append(key)
+    used = set(order)
+    for depth in range(1, 40):
+        timeline: list[_Shot] = []
+        taken: set[tuple[str, int]] = set()
+        for aid, idx in order:
+            shot = _scene_shot(assets[aid], idx, pinned=True)
+            if shot is None or (aid, idx) in taken:
+                continue
+            timeline.append(shot)
+            taken.add((aid, idx))
+            for k in range(1, depth + 1):
+                nxt = (aid, idx + k)
+                if nxt in used or nxt in taken or nxt in avoid:
+                    break
+                extra = _scene_shot(assets[aid], idx + k)
+                if extra is None:
+                    if idx + k >= len(assets[aid].scenes or []):
+                        break
+                    continue
+                timeline.append(extra)
+                taken.add(nxt)
+        total = sum(s.length for s in timeline)
+        if total >= needed * 1.15:
+            return timeline
+    # ainda falta material: entram as demais cenas dos vídeos (primeiro as boas, depois as evitadas)
+    for allow_avoided in (False, True):
+        for aid, asset in assets.items():
+            for i in range(len(asset.scenes or [])):
+                if total >= needed * 1.05:
+                    return timeline
+                if (aid, i) in taken or ((aid, i) in avoid and not allow_avoided):
+                    continue
+                extra = _scene_shot(asset, i, pinned=True)
+                if extra is not None:
+                    timeline.append(extra)
+                    taken.add((aid, i))
+                    total += extra.length
+    if total < needed:
+        raise PlanningError(
+            f"material insuficiente: o texto precisa de {needed:.0f}s e os dois vídeos têm {total:.0f}s úteis")
+    return timeline
+
+
 def choose_sources(assets: list[Asset], needed: float, max_sources: int = 1) -> list[Asset]:
     """Escolhe o vídeo com mais material útil; adiciona um segundo só se faltar material."""
     ranked = sorted(assets, key=lambda a: sum(s.length for s in _shots(a)), reverse=True)
@@ -179,12 +248,16 @@ def _align(durs: list[float], L: float, scores: list[np.ndarray | None]) -> list
 
 def plan_edit(script: Script, narration: Narration, assets: dict[str, Asset], edit_style: str = "natural",
               max_sources: int = 1, visual: dict | None = None, hint_embs: dict | None = None,
-              sources: list[Asset] | None = None) -> EditSpec:
+              sources: list[Asset] | None = None, sequence: list[tuple[str, int]] | None = None,
+              avoid: set[tuple[str, int]] | None = None) -> EditSpec:
     if not assets:
         raise PlanningError("nenhum material autorizado para montar o vídeo")
     D = narration.duration
     sources = sources or choose_sources(list(assets.values()), D, max_sources)
-    timeline = [s for a in sources for s in _shots(a)]
+    if sequence:
+        timeline = sequence_timeline({a.id: a for a in sources}, sequence, D, avoid)
+    else:
+        timeline = [s for a in sources for s in _shots(a)]
     L = sum(s.length for s in timeline)
 
     # Janela de cada fala: do início dela até o início da próxima (a primeira começa em 0).
@@ -240,9 +313,19 @@ def plan_edit(script: Script, narration: Narration, assets: dict[str, Asset], ed
             idx, src_in = _to_source(timeline, pos)
             shot = timeline[idx]
             take = min(limit - t, shot.end - src_in)
-            if take < 0.05:  # fim de um plano: pula para o próximo
-                pos += shot.end - src_in + 1e-6
-                continue
+            if take < 0.05:
+                if idx == len(timeline) - 1:
+                    # acabou o material por arredondamento: segura os últimos quadros do plano final
+                    missing = limit - t
+                    if missing > 1.0:
+                        raise PlanningError("material insuficiente para cobrir toda a narração")
+                    src_in = max(shot.start, shot.end - missing)
+                    take = shot.end - src_in
+                    if take < 0.05:
+                        break
+                else:  # fim de um plano: pula para o próximo
+                    pos += shot.end - src_in + 1e-6
+                    continue
             segments.append(Segment(shot.asset_id, round(src_in, 3), round(src_in + take, 3),
                                     round(t, 3), round(t + take, 3)))
             t += take

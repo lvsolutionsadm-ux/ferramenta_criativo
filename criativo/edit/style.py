@@ -34,7 +34,7 @@ class Style:
     badge_bg: tuple = (240, 90, 40, 255)        # laranja de oferta
     badge_fg: tuple = (255, 255, 255, 255)
 
-    caption_style: str = "karaoke"           # karaoke | pill
+    caption_style: str = "karaoke"           # karaoke | pill | limpa
     caption_font_size: int = 72
     caption_bg: tuple = (255, 255, 255, 240)
     caption_fg: tuple = (20, 20, 20, 255)
@@ -42,6 +42,12 @@ class Style:
     caption_y: float = 0.72
     caption_max_chars: int = 18
     caption_max_words: int = 3
+
+    # preço na tela (estúdio): pequeno, claro e só no fim do vídeo
+    price_font_size: int = 56
+    price_bg: tuple = (255, 255, 255, 240)
+    price_fg: tuple = (17, 17, 17, 255)
+    price_y: float = 0.81
 
     callout_font_size: int = 52
     callout_y: float = 0.30
@@ -56,3 +62,9 @@ class Style:
 
 
 DEFAULT_STYLE = Style()
+
+
+# Estúdio: legenda limpa (sem caixa colorida), título discreto e pouco elemento na tela.
+STUDIO_STYLE = Style(caption_style="limpa", caption_font_size=64, caption_max_chars=22, caption_max_words=4,
+                     caption_y=0.70, title_font_size=50, title_y=0.075,
+                     title_max_width=0.92)

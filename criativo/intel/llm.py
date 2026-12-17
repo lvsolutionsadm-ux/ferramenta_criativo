@@ -8,7 +8,9 @@ Provedores (CRIATIVO_LLM_PROVIDER):
   mas precisa de uma placa de vídeo para ficar rápido. CRIATIVO_OLLAMA_URL, CRIATIVO_LLM_MODEL.
 - "claude": API do Claude (paga por uso), opcional. ANTHROPIC_API_KEY.
 
-O conteúdo enviado é uma lista de partes: {"type": "text", "text": ...} ou {"type": "image", "path": ...}.
+O conteúdo enviado é uma lista de partes: {"type": "text", "text": ...}, {"type": "image", "path": ...}
+ou {"type": "audio", "path": ...} (MP3). Só o Gemini ouve áudio; nos outros provedores a parte de áudio
+é trocada por um aviso no texto (supports_audio = False).
 """
 from __future__ import annotations
 
@@ -48,6 +50,28 @@ def image_block(path: Path, caption: str | None = None) -> list[dict]:
     return blocks
 
 
+_MIME = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+         ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg"}
+
+
+def mime_of(path: str | Path, default: str = "image/jpeg") -> str:
+    return _MIME.get(Path(path).suffix.lower(), default)
+
+
+def supports_audio(llm) -> bool:
+    return bool(getattr(llm, "supports_audio", False))
+
+
+def _without_audio(content: list[dict]) -> list[dict]:
+    out = []
+    for c in content:
+        if c["type"] == "audio":
+            out.append({"type": "text", "text": "(áudio não disponível neste provedor de IA)"})
+        else:
+            out.append(c)
+    return out
+
+
 def _model(provider: str) -> str:
     return os.environ.get("CRIATIVO_LLM_MODEL") or DEFAULT_MODELS[provider]
 
@@ -59,6 +83,8 @@ class GeminiLLM:
     responder. Cada chamada tem um tempo limite; se o principal falhar, tenta os modelos reserva
     (CRIATIVO_LLM_FALLBACKS, separados por vírgula; vazio desliga).
     """
+
+    supports_audio = True
 
     def __init__(self, model: str | None = None, fallbacks: list[str] | None = None):
         from google import genai
@@ -83,7 +109,7 @@ class GeminiLLM:
             if c["type"] == "text":
                 parts.append(types.Part.from_text(text=c["text"]))
             else:
-                parts.append(types.Part.from_bytes(data=Path(c["path"]).read_bytes(), mime_type="image/jpeg"))
+                parts.append(types.Part.from_bytes(data=Path(c["path"]).read_bytes(), mime_type=mime_of(c["path"])))
         config = types.GenerateContentConfig(
             system_instruction=system,
             response_mime_type="application/json",
@@ -131,6 +157,7 @@ class OllamaLLM:
     def structured(self, system: str, content: list[dict], schema: type[T], effort: str = "high") -> T:
         import httpx
 
+        content = _without_audio(content)
         text = "\n".join(c["text"] for c in content if c["type"] == "text")
         images = [base64.b64encode(Path(c["path"]).read_bytes()).decode() for c in content if c["type"] == "image"]
         msg = {"role": "user", "content": text}
@@ -160,12 +187,13 @@ class ClaudeLLM:
         import anthropic
 
         blocks = []
-        for c in content:
+        for c in _without_audio(content):
             if c["type"] == "text":
                 blocks.append({"type": "text", "text": c["text"]})
             else:
                 data = base64.standard_b64encode(Path(c["path"]).read_bytes()).decode()
-                blocks.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}})
+                blocks.append({"type": "image", "source": {"type": "base64", "media_type": mime_of(c["path"]),
+                                                           "data": data}})
         try:
             resp = self.client.beta.messages.parse(
                 model=self.model, max_tokens=16000,

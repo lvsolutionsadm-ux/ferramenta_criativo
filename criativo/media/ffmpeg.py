@@ -63,3 +63,20 @@ def probe(path: Path) -> dict:
 
 def audio_duration(path: Path) -> float:
     return probe(path)["duration"]
+
+
+def extract_audio_mp3(video: Path, out: Path, max_seconds: float = 240) -> Path | None:
+    """Extrai o áudio em MP3 mono leve (para a IA ouvir). Retorna None se o vídeo não tem som."""
+    if not probe(video)["has_audio"]:
+        return None
+    out.parent.mkdir(parents=True, exist_ok=True)
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "32k",
+         "-t", str(max_seconds), str(out)])
+    return out
+
+
+def thumbnail(video: Path, out: Path, at: float = 0.5, width: int = 360) -> Path:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    run(["ffmpeg", "-y", "-v", "error", "-ss", f"{max(at, 0):.2f}", "-i", str(video), "-frames:v", "1",
+         "-vf", f"scale={width}:-2", "-q:v", "4", str(out)])
+    return out

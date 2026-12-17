@@ -27,8 +27,11 @@ class JobReporter:
     def start(self) -> None:
         self._update(status=JobStatus.RUNNING, started_at=datetime.now(timezone.utc), step="iniciando", progress=0.0)
 
-    def progress(self, step: str, fraction: float) -> None:
-        self._update(step=step, progress=round(min(max(fraction, 0.0), 1.0), 3))
+    def progress(self, step: str, fraction: float, stage: int | None = None) -> None:
+        fields = {"step": step, "progress": round(min(max(fraction, 0.0), 1.0), 3)}
+        if stage is not None:
+            fields["stage"] = stage
+        self._update(**fields)
 
     def succeed(self) -> None:
         self._update(status=JobStatus.SUCCEEDED, progress=1.0, step="concluído", finished_at=datetime.now(timezone.utc))

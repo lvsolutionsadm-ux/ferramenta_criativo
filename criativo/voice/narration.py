@@ -6,6 +6,7 @@ começa e termina, e as legendas e cortes ficam sincronizados com a fala.
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -16,6 +17,9 @@ import soundfile as sf
 from ..media.ffmpeg import run
 from ..script import LineRole, Script
 from .base import TTSProvider, VoiceParams, VoiceSpec
+
+# Os modelos de voz não são seguros para uso simultâneo: uma frase por vez, mesmo com vários vídeos na fila.
+TTS_LOCK = threading.Lock()
 
 SR = 48000
 LEAD_IN = 0.2
@@ -69,6 +73,30 @@ def _clean_line(raw: Path, out: Path, tempo: float, should_cancel) -> Path:
 
 _WORD = re.compile(r"\S+")
 
+_MONEY = re.compile(r"R\$\s*([0-9]{1,3}(?:\.[0-9]{3})*|[0-9]+)(?:,([0-9]{1,2}))?", re.I)
+_UNITS = [(re.compile(r"(\d)\s*km/h\b", re.I), r"\1 quilômetros por hora"),
+          (re.compile(r"(\d)\s*kg\b", re.I), r"\1 quilos"),
+          (re.compile(r"(\d)\s*cm\b", re.I), r"\1 centímetros"),
+          (re.compile(r"(\d)\s*%"), r"\1 por cento"),
+          (re.compile(r"(\d)\s*x\b", re.I), r"\1 vezes")]
+
+
+def speakable(text: str) -> str:
+    """Texto que vai para a voz: valores e unidades por extenso ("R$ 899,90" -> "899 reais e 90 centavos").
+    A legenda continua mostrando o texto original."""
+    def money(m: re.Match) -> str:
+        reais = int(m.group(1).replace(".", ""))
+        cents = int((m.group(2) or "0").ljust(2, "0"))
+        out = f"{reais} {'real' if reais == 1 else 'reais'}"
+        if cents:
+            out += f" e {cents} {'centavo' if cents == 1 else 'centavos'}"
+        return out
+
+    text = _MONEY.sub(money, text)
+    for pat, rep in _UNITS:
+        text = pat.sub(rep, text)
+    return text
+
 
 def word_timings(text: str, start: float, end: float) -> list[WordTiming]:
     """Distribui o tempo da frase entre as palavras, proporcional ao tamanho e às pausas de pontuação."""
@@ -114,7 +142,8 @@ def build_narration(
             from ..media.ffmpeg import Cancelled
 
             raise Cancelled()
-        raw = provider.synthesize(line.text, voice, params, work_dir / f"line{i:02d}_raw.wav")
+        with TTS_LOCK:
+            raw = provider.synthesize(speakable(line.text), voice, params, work_dir / f"line{i:02d}_raw.wav")
         clean = _clean_line(raw, work_dir / f"line{i:02d}.wav", tempo, should_cancel)
         audio, sr = sf.read(clean, dtype="float32")
         if audio.ndim > 1:
@@ -136,3 +165,22 @@ def build_narration(
     out = work_dir / "narration.wav"
     sf.write(out, full, SR)
     return Narration(out, len(full) / SR, timings)
+
+
+READ_WPS = 2.3  # palavras por segundo de leitura confortável na tela
+
+
+def build_silent_narration(script: Script, work_dir: Path) -> Narration:
+    """Sem narração: cada fala fica na tela o tempo de ser lida. Gera um áudio mudo com a duração total
+    (a música, se houver, entra por cima)."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    t = LEAD_IN
+    timings: list[LineTiming] = []
+    for i, line in enumerate(script.lines):
+        dur = max(1.8, len(line.text.split()) / READ_WPS + 0.5)
+        timings.append(LineTiming(i, line.text, t, t + dur, word_timings(line.text, t, t + dur)))
+        t += dur + (0.15 if i < len(script.lines) - 1 else 0.0)
+    total = t + TAIL
+    out = work_dir / "narration.wav"
+    sf.write(out, np.zeros(int(total * SR), dtype=np.float32), SR)
+    return Narration(out, total, timings)
